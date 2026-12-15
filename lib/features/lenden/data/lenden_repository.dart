@@ -1,0 +1,255 @@
+import 'package:drift/drift.dart';
+import 'package:uuid/uuid.dart';
+
+import '../../../core/dates.dart';
+import '../../../core/db/database.dart';
+import '../../../core/money/money.dart';
+
+/// Which way an entry moves money.
+/// gave: the user gave, the friend owes. took: the user took, the user owes.
+enum EntryType { gave, took }
+
+/// A friend with their all-time net balance.
+/// Plus: the friend owes the user. Minus: the user owes the friend.
+class Friend {
+  const Friend({required this.id, required this.name, this.phone, required this.balance, this.lastEntryAt});
+
+  final String id;
+  final String name;
+  final String? phone;
+  final Money balance;
+
+  /// created_at of the newest entry with this friend, for Recent.
+  final int? lastEntryAt;
+
+  String get firstName => name.split(' ').first;
+}
+
+/// One entry for a list, with what the tile needs to say.
+class EntryItem {
+  const EntryItem({required this.row, required this.personName, this.billNote});
+
+  final EntryRow row;
+  final String personName;
+
+  /// The bill's note when this entry is someone's share of a split bill.
+  final String? billNote;
+
+  String get id => row.id;
+  EntryType get type => row.type == 'gave' ? EntryType.gave : EntryType.took;
+  Money get amount => Money(row.amountPaise);
+  DateTime get date => LdDates.fromDb(row.date);
+
+  /// Plus for gave, minus for took.
+  Money get signed => type == EntryType.gave ? amount : -amount;
+}
+
+/// What the Lenden form saves. Exactly one of [personId] or [newName] is set.
+class EntryDraft {
+  const EntryDraft({
+    required this.type,
+    required this.amount,
+    required this.date,
+    this.personId,
+    this.newName,
+    this.title,
+    this.note,
+  });
+
+  final EntryType type;
+  final Money amount;
+  final DateTime date;
+  final String? personId;
+  final String? newName;
+  final String? title;
+  final String? note;
+}
+
+/// A friend's name is already taken by another friend (names are unique).
+class DuplicateNameError implements Exception {
+  const DuplicateNameError(this.name);
+  final String name;
+}
+
+/// Friends and entries: everything the personal lenden screens read and write.
+class LendenRepository {
+  LendenRepository(this.db, {DateTime Function()? clock, String Function()? newId})
+      : _clock = clock ?? DateTime.now,
+        _newId = newId ?? const Uuid().v4;
+
+  final AppDatabase db;
+  final DateTime Function() _clock;
+  final String Function() _newId;
+
+  static const int maxName = 40;
+  static const int maxTitle = 60;
+  static const int maxNote = 100;
+
+  /// Trims and collapses spaces, so "  Rahul   Sharma " is "Rahul Sharma".
+  static String cleanName(String s) => s.trim().replaceAll(RegExp(r'\s+'), ' ');
+
+  static String? _cleanOptional(String? s) {
+    final t = s?.trim();
+    return (t == null || t.isEmpty) ? null : t;
+  }
+
+  Expression<int> get _net => const CustomExpression<int>(
+        "COALESCE(SUM(CASE entries.type WHEN 'gave' THEN entries.amount_paise ELSE -entries.amount_paise END), 0)",
+      );
+  Expression<int> get _last => db.entries.createdAt.max();
+
+  JoinedSelectStatement<HasResultSet, dynamic> _friendsQuery() {
+    return db.select(db.persons).join(<Join<HasResultSet, dynamic>>[
+      leftOuterJoin(db.entries, db.entries.personId.equalsExp(db.persons.id), useColumns: false),
+    ])
+      ..addColumns(<Expression<Object>>[_net, _last])
+      ..groupBy(<Expression<Object>>[db.persons.id]);
+  }
+
+  Friend _friend(TypedResult r) {
+    final p = r.readTable(db.persons);
+    return Friend(
+      id: p.id,
+      name: p.name,
+      phone: p.phone,
+      balance: Money(r.read(_net) ?? 0),
+      lastEntryAt: r.read(_last),
+    );
+  }
+
+  /// Every friend A to Z, with balances.
+  Stream<List<Friend>> watchFriends() {
+    final q = _friendsQuery()..orderBy(<OrderingTerm>[OrderingTerm.asc(db.persons.name.collate(Collate.noCase))]);
+    return q.watch().map((rows) => rows.map(_friend).toList());
+  }
+
+  /// One friend with balance; null once deleted.
+  Stream<Friend?> watchFriend(String id) {
+    final q = _friendsQuery()..where(db.persons.id.equals(id));
+    return q.watchSingleOrNull().map((r) => r == null ? null : _friend(r));
+  }
+
+  /// Entries from [from] to [to] (inclusive days), newest first; only one
+  /// friend's when [personId] is given.
+  Stream<List<EntryItem>> watchEntries({required DateTime from, required DateTime to, String? personId}) {
+    final q = db.select(db.entries).join(<Join<HasResultSet, dynamic>>[
+      innerJoin(db.persons, db.persons.id.equalsExp(db.entries.personId)),
+      leftOuterJoin(db.bills, db.bills.id.equalsExp(db.entries.billId)),
+    ])
+      ..where(db.entries.date.isBetweenValues(LdDates.toDb(from), LdDates.toDb(to)))
+      ..orderBy(<OrderingTerm>[OrderingTerm.desc(db.entries.date), OrderingTerm.desc(db.entries.createdAt)]);
+    if (personId != null) q.where(db.entries.personId.equals(personId));
+    return q.watch().map(
+          (rows) => <EntryItem>[
+            for (final r in rows)
+              EntryItem(
+                row: r.readTable(db.entries),
+                personName: r.readTable(db.persons).name,
+                billNote: r.readTableOrNull(db.bills)?.note,
+              ),
+          ],
+        );
+  }
+
+  Future<EntryRow?> entry(String id) =>
+      (db.select(db.entries)..where((e) => e.id.equals(id))).getSingleOrNull();
+
+  Future<PersonRow?> personByName(String name) => (db.select(db.persons)
+        ..where((p) => p.name.collate(Collate.noCase).equals(cleanName(name))))
+      .getSingleOrNull();
+
+  /// Adds a friend by name. Throws [DuplicateNameError] if the name is taken.
+  Future<String> addPerson(String name, {String? phone}) async {
+    final clean = cleanName(name);
+    if (await personByName(clean) != null) throw DuplicateNameError(clean);
+    final now = _clock().millisecondsSinceEpoch;
+    final id = _newId();
+    await db.into(db.persons).insert(PersonsCompanion.insert(
+          id: id,
+          name: clean,
+          phone: Value(phone),
+          phoneKey: Value(phone == null ? null : _phoneKey(phone)),
+          createdAt: now,
+          updatedAt: now,
+        ));
+    return id;
+  }
+
+  static String? _phoneKey(String phone) {
+    final digits = phone.replaceAll(RegExp(r'\D'), '');
+    if (digits.isEmpty) return null;
+    return digits.length <= 10 ? digits : digits.substring(digits.length - 10);
+  }
+
+  /// True when the very same entry (friend, type, amount, note) was saved in
+  /// the last 10 seconds: probably a double tap (PRD "Duplicate entries").
+  Future<bool> isLikelyDoubleTap(EntryDraft d) async {
+    final personId = d.personId ?? (d.newName == null ? null : (await personByName(d.newName!))?.id);
+    if (personId == null) return false;
+    final since = _clock().millisecondsSinceEpoch - 10000;
+    final note = _cleanOptional(d.note);
+    final q = db.select(db.entries)
+      ..where((e) =>
+          e.personId.equals(personId) &
+          e.type.equals(d.type.name) &
+          e.amountPaise.equals(d.amount.paise) &
+          e.createdAt.isBiggerOrEqualValue(since) &
+          (note == null ? e.note.isNull() : e.note.equals(note)));
+    return (await q.get()).isNotEmpty;
+  }
+
+  /// Saves a new entry, first adding the friend if [EntryDraft.newName] is
+  /// set (or joining the friend with that name). Returns the entry id.
+  Future<String> addEntry(EntryDraft d) {
+    return db.transaction(() async {
+      final personId = d.personId ?? await _personFor(d.newName!);
+      final now = _clock().millisecondsSinceEpoch;
+      final id = _newId();
+      await db.into(db.entries).insert(EntriesCompanion.insert(
+            id: id,
+            personId: personId,
+            type: d.type.name,
+            amountPaise: d.amount.paise,
+            date: LdDates.toDb(d.date),
+            title: Value(_cleanOptional(d.title)),
+            note: Value(_cleanOptional(d.note)),
+            createdAt: now,
+            updatedAt: now,
+          ));
+      return id;
+    });
+  }
+
+  /// Changes an entry; the friend can change too (or be new).
+  Future<void> updateEntry(String id, EntryDraft d) {
+    return db.transaction(() async {
+      final personId = d.personId ?? await _personFor(d.newName!);
+      await (db.update(db.entries)..where((e) => e.id.equals(id))).write(EntriesCompanion(
+        personId: Value(personId),
+        type: Value(d.type.name),
+        amountPaise: Value(d.amount.paise),
+        date: Value(LdDates.toDb(d.date)),
+        title: Value(_cleanOptional(d.title)),
+        note: Value(_cleanOptional(d.note)),
+        updatedAt: Value(_clock().millisecondsSinceEpoch),
+      ));
+    });
+  }
+
+  Future<String> _personFor(String name) async {
+    final existing = await personByName(name);
+    return existing?.id ?? await addPerson(name);
+  }
+
+  /// Deletes an entry and returns it, so Undo can put it back.
+  Future<EntryRow?> deleteEntry(String id) {
+    return db.transaction(() async {
+      final row = await entry(id);
+      if (row != null) await (db.delete(db.entries)..where((e) => e.id.equals(id))).go();
+      return row;
+    });
+  }
+
+  /// Puts a deleted entry back with the same id.
+  Future<void> restoreEntry(EntryRow row) => db.into(db.entries).insert(row);
+}

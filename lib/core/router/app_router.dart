@@ -2,9 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../features/contacts/ui/contacts_screen.dart';
+import '../../features/contacts/ui/ledger_screen.dart';
 import '../../features/groups/ui/groups_screen.dart';
 import '../../features/home/ui/home_screen.dart';
+import '../../features/lenden/data/lenden_repository.dart';
 import '../../features/lenden/ui/entry_form_screen.dart';
+import '../../features/lenden/ui/lenden_form_screen.dart';
 import '../../features/lock/ui/forgot_pin_screens.dart';
 import '../../features/lock/ui/lock_screen.dart';
 import '../../features/onboarding/ui/onboarding_screens.dart';
@@ -72,11 +75,31 @@ GoRouter buildRouter({required RouteGuardState Function() state, required Listen
       ),
       GoRoute(
         parentNavigatorKey: rootKey,
+        path: '/contacts/:personId',
+        builder: (context, st) => LedgerScreen(personId: st.pathParameters['personId']!),
+      ),
+      GoRoute(
+        parentNavigatorKey: rootKey,
         path: '/entry/new',
         pageBuilder: (context, st) {
-          final kind = EntryKind.values.asNameMap()[st.uri.queryParameters['kind']] ?? EntryKind.gave;
-          return MaterialPage<void>(fullscreenDialog: true, child: EntryFormScreen(kind: kind));
+          final q = st.uri.queryParameters;
+          final kind = EntryKind.values.asNameMap()[q['kind']] ?? EntryKind.gave;
+          final Widget child = kind == EntryKind.split
+              ? const EntryFormScreen(kind: EntryKind.split)
+              : LendenFormScreen(
+                  type: kind == EntryKind.took ? EntryType.took : EntryType.gave,
+                  personId: q['personId'],
+                );
+          return MaterialPage<void>(fullscreenDialog: true, child: child);
         },
+      ),
+      GoRoute(
+        parentNavigatorKey: rootKey,
+        path: '/entry/:id/edit',
+        pageBuilder: (context, st) => MaterialPage<void>(
+          fullscreenDialog: true,
+          child: LendenFormScreen(entryId: st.pathParameters['id']),
+        ),
       ),
     ],
   );

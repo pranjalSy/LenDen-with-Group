@@ -45,6 +45,14 @@ Each feature later gets `data/`, `logic/` and `ui/` folders (see the build plan)
   coming back after 60 s in the background locks again.
 - `tool/bench_argon2.dart` measures the hash time (target under 1 s).
 
+## Personal lenden (Phase 4, first part)
+
+- `features/lenden/data/lenden_repository.dart`: friends with balances (SQL), month lists, add/edit/delete/restore, the 10-second double-tap check.
+- Lent / Borrowed form (`/entry/new?kind=gave|took&personId=`, `/entry/:id/edit`), friend picker (pick or type a new name), date sheet.
+- Home and a friend's ledger (`/contacts/:personId`) list the month's entries by day; swipe left for Edit / Delete, a full swipe deletes, Undo for 5 seconds.
+- Contacts tab: search, Recent (5), friends A to Z, Add by name.
+- Not yet: Settle up, phone contacts, the period calendar, delete friend.
+
 ## Design tokens
 
 `lib/core/theme/ld_tokens.dart` is generated. After changing

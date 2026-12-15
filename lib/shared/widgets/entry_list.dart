@@ -1,0 +1,295 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
+
+import '../../core/dates.dart';
+import '../../core/money/money.dart';
+import '../../core/settings/app_settings.dart';
+import '../../core/theme/app_theme.dart';
+import '../../features/lenden/data/lenden_repository.dart';
+import '../../features/lenden/logic/lenden_providers.dart';
+import 'amount_text.dart';
+import 'ld_card.dart';
+import 'swipe_actions.dart';
+
+/// A round avatar with a friend's initials.
+class Avatar extends StatelessWidget {
+  const Avatar({super.key, required this.name, this.size = 40});
+
+  final String name;
+  final double size;
+
+  static String initials(String name) {
+    final parts = name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+    if (parts.isEmpty) return '?';
+    final first = parts.first.characters.first;
+    final second = parts.length > 1 ? parts.last.characters.first : '';
+    return (first + second).toUpperCase();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ld;
+    return ExcludeSemantics(
+      child: Container(
+        width: size,
+        height: size,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(color: c.brandTint, shape: BoxShape.circle),
+        child: Text(
+          initials(name),
+          style: LdType.label.copyWith(color: c.brand, fontSize: size * 0.36, fontWeight: FontWeight.w600),
+        ),
+      ),
+    );
+  }
+}
+
+/// "December 2026" pill with previous / next month arrows. Next is off on
+/// the current month, since entries can't be in the future.
+class MonthBar extends StatelessWidget {
+  const MonthBar({super.key, required this.month, required this.onChanged, this.now});
+
+  final DateTime month;
+  final ValueChanged<DateTime> onChanged;
+  final DateTime? now;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ld;
+    final today = now ?? DateTime.now();
+    final isCurrent = month.year == today.year && month.month == today.month;
+    return Row(
+      children: <Widget>[
+        Container(
+          padding: const EdgeInsets.fromLTRB(Ld.space4, Ld.space2, Ld.space4, Ld.space2),
+          decoration: ShapeDecoration(color: c.surface3, shape: const StadiumBorder()),
+          child: Text(DateFormat('MMMM y').format(month), style: LdType.headline.copyWith(color: c.text)),
+        ),
+        const Spacer(),
+        LdIconButton(
+          icon: Icons.chevron_left_rounded,
+          label: 'Previous month',
+          onTap: () => onChanged(DateTime(month.year, month.month - 1)),
+        ),
+        const SizedBox(width: Ld.space2),
+        LdIconButton(
+          icon: Icons.chevron_right_rounded,
+          label: 'Next month',
+          onTap: isCurrent ? null : () => onChanged(DateTime(month.year, month.month + 1)),
+        ),
+      ],
+    );
+  }
+}
+
+/// "This month · You gave ₹X · You took ₹Y".
+class MonthSummary extends StatelessWidget {
+  const MonthSummary({super.key, required this.items});
+
+  final List<EntryItem> items;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ld;
+    final s = sumEntries(items);
+    return Row(
+      children: <Widget>[
+        Text('This month', style: LdType.caption.copyWith(color: c.textSecondary)),
+        const Spacer(),
+        Text('You gave ', style: LdType.caption.copyWith(color: c.get)),
+        AmountText(s.gave, style: LdType.caption, direction: MoneyDirection.get, colorAmount: true),
+        const SizedBox(width: Ld.space3),
+        Text('You took ', style: LdType.caption.copyWith(color: c.owe)),
+        AmountText(s.took, style: LdType.caption, direction: MoneyDirection.owe, colorAmount: true),
+      ],
+    );
+  }
+}
+
+/// Entries as separate tiles, grouped under day headers with each day's net.
+class EntryDayList extends ConsumerWidget {
+  const EntryDayList({super.key, required this.items, this.onTap, this.onEdit, this.onDelete, this.now});
+
+  final List<EntryItem> items;
+  final ValueChanged<EntryItem>? onTap;
+
+  /// With both set, tiles swipe right to left to show Edit and Delete.
+  final ValueChanged<EntryItem>? onEdit;
+  final ValueChanged<EntryItem>? onDelete;
+  final DateTime? now;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final today = now ?? DateTime.now();
+    final days = <String, List<EntryItem>>{};
+    for (final e in items) {
+      (days[e.row.date] ??= <EntryItem>[]).add(e);
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        for (final day in days.entries) ...<Widget>[
+          _DayHeader(label: LdDates.dayLabel(LdDates.fromDb(day.key), today), items: day.value),
+          for (final e in day.value)
+            Padding(
+              padding: const EdgeInsets.only(bottom: Ld.spaceTile),
+              child: onEdit != null && onDelete != null
+                  ? SwipeActions(
+                      key: ValueKey<String>(e.id),
+                      onEdit: () => onEdit!(e),
+                      onDelete: () => onDelete!(e),
+                      child: EntryTile(item: e, onTap: onTap == null ? null : () => onTap!(e)),
+                    )
+                  : EntryTile(item: e, onTap: onTap == null ? null : () => onTap!(e)),
+            ),
+        ],
+      ],
+    );
+  }
+}
+
+class _DayHeader extends StatelessWidget {
+  const _DayHeader({required this.label, required this.items});
+
+  final String label;
+  final List<EntryItem> items;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ld;
+    final normal = items.where((e) => !e.row.isSettlement);
+    final net = normal.fold(Money.zero, (sum, e) => sum + e.signed);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(Ld.space1, Ld.space4, Ld.space1, Ld.space2),
+      child: Row(children: <Widget>[
+        Semantics(container: true, header: true, child: Text(label, style: LdType.label.copyWith(color: c.textSecondary))),
+        const Spacer(),
+        if (normal.isEmpty)
+          Text('Settled', style: LdType.caption.copyWith(color: c.textSecondary))
+        else
+          AmountText(
+            net.abs(),
+            style: LdType.caption,
+            direction: net.isNegative ? MoneyDirection.owe : (net.isZero ? MoneyDirection.neutral : MoneyDirection.get),
+            showSign: true,
+            colorAmount: true,
+          ),
+      ]),
+    );
+  }
+}
+
+/// One entry: a direction badge, "You gave Rahul", its title, the amount.
+class EntryTile extends ConsumerWidget {
+  const EntryTile({super.key, required this.item, this.onTap});
+
+  final EntryItem item;
+  final VoidCallback? onTap;
+
+  static String headline(EntryItem e) {
+    if (e.row.isSettlement) {
+      return e.type == EntryType.took ? '${e.personName} paid you back' : 'You paid ${e.personName} back';
+    }
+    return e.type == EntryType.gave ? 'You gave ${e.personName}' : 'You took from ${e.personName}';
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.ld;
+    final f = ref.watch(moneyFormatterProvider);
+    final e = item;
+    final settle = e.row.isSettlement;
+    final dir = settle ? MoneyDirection.neutral : (e.type == EntryType.gave ? MoneyDirection.get : MoneyDirection.owe);
+    final color = switch (dir) {
+      MoneyDirection.get => c.get,
+      MoneyDirection.owe => c.owe,
+      MoneyDirection.neutral => c.textSecondary,
+    };
+    final sub = e.row.title ?? e.billNote ?? e.row.note;
+    final tag = settle ? 'Settlement' : (e.row.billId != null ? 'Bill' : null);
+    final label = <String>[
+      headline(e),
+      ?sub,
+      ?tag,
+      '${dir == MoneyDirection.owe ? 'minus ' : ''}${f.format(e.amount)}',
+    ].join(', ');
+
+    return Semantics(
+      container: true,
+      button: onTap != null,
+      label: label,
+      onTap: onTap,
+      excludeSemantics: true,
+      child: Material(
+        color: c.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(Ld.radiusCard),
+          side: BorderSide(color: c.hairline),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: Ld.sizeRow),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: Ld.space4, vertical: Ld.space3),
+              child: Row(children: <Widget>[
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(color: color.withValues(alpha: 0.12), shape: BoxShape.circle),
+                  child: Icon(
+                    settle
+                        ? Icons.check_rounded
+                        : (e.type == EntryType.gave ? Icons.south_west_rounded : Icons.north_east_rounded),
+                    size: 20,
+                    color: color,
+                  ),
+                ),
+                const SizedBox(width: Ld.space3),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: <Widget>[
+                    Text(headline(e),
+                        maxLines: 1, overflow: TextOverflow.ellipsis, style: LdType.rowTitle.copyWith(color: c.text)),
+                    if (sub != null || tag != null)
+                      Row(children: <Widget>[
+                        if (sub != null)
+                          Flexible(
+                            child: Text(sub,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: LdType.caption.copyWith(color: c.textSecondary)),
+                          ),
+                        if (sub != null && tag != null)
+                          Text(' · ', style: LdType.caption.copyWith(color: c.textSecondary)),
+                        if (tag != null) _Tag(tag),
+                      ]),
+                  ]),
+                ),
+                const SizedBox(width: Ld.space3),
+                AmountText(e.amount, style: LdType.amount, direction: dir, showSign: !settle, colorAmount: true),
+              ]),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Tag extends StatelessWidget {
+  const _Tag(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ld;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+      decoration: BoxDecoration(color: c.surface3, borderRadius: BorderRadius.circular(6)),
+      child: Text(text, style: LdType.micro.copyWith(color: c.textSecondary)),
+    );
+  }
+}

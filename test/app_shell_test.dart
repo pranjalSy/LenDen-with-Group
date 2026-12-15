@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lenden/core/db/database.dart';
 import 'package:lenden/core/security/security_providers.dart';
@@ -30,7 +30,7 @@ void main() {
     });
 
     expect(find.text("Overall, you'll get"), findsOneWidget);
-    expect(find.bySemanticsLabel('â‚¹850'), findsOneWidget);
+    expect(find.bySemanticsLabel('₹850'), findsOneWidget);
     expect(find.text('from 1 friend'), findsOneWidget);
     expect(find.text('to 1 friend'), findsOneWidget);
     await env.done(t);
