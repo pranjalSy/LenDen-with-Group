@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/period.dart';
 import '../../../core/security/security_providers.dart';
+import '../../../core/settings/app_settings.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/amount_text.dart';
 import '../../../shared/widgets/empty_state.dart';
@@ -31,6 +32,75 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
   late Period _period = Period.month(ref.read(clockProvider)());
 
   void _addEntry(String id) => context.push('/entry/new?kind=gave&personId=$id');
+
+  /// The ⋯ menu: for now, Delete friend.
+  Future<void> _more(Friend f) async {
+    final c = context.ld;
+    final pick = await showModalBottomSheet<String>(
+      context: context,
+      useRootNavigator: true,
+      useSafeArea: true,
+      backgroundColor: c.surface,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(Ld.radiusSheet))),
+      builder: (context) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: Ld.space4),
+        child: Column(mainAxisSize: MainAxisSize.min, children: <Widget>[
+          ListTile(
+            leading: Icon(Icons.delete_rounded, color: c.danger),
+            title: Text('Delete ${f.firstName}', style: LdType.rowTitle.copyWith(color: c.danger)),
+            onTap: () => Navigator.pop(context, 'delete'),
+          ),
+        ]),
+      ),
+    );
+    if (pick == 'delete' && mounted) await _delete(f);
+  }
+
+  /// Asks first (with a warning when money is still open), then deletes the
+  /// friend and all their entries. This can't be undone.
+  Future<void> _delete(Friend f) async {
+    final repo = ref.read(lendenRepositoryProvider);
+    final fmt = ref.read(moneyFormatterProvider);
+    final count = await repo.entryCount(f.id);
+    if (!mounted) return;
+    final c = context.ld;
+    final b = f.balance;
+    final open = b.isZero
+        ? null
+        : (b.isPositive
+            ? '${f.firstName} still owes you ${fmt.format(b)}.'
+            : 'You still owe ${f.firstName} ${fmt.format(-b)}.');
+    final entries = count == 0
+        ? 'They have no entries.'
+        : 'Their $count ${count == 1 ? 'entry' : 'entries'} will be deleted too.';
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        icon: open == null ? null : Icon(Icons.warning_amber_rounded, color: c.owe),
+        title: Text('Delete ${f.name}?'),
+        content: Text(<String>[?open, entries, "This can't be undone."].join(' ')),
+        actions: <Widget>[
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: TextButton.styleFrom(foregroundColor: c.danger),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    context.pop();
+    await repo.deletePerson(f.id);
+    messenger.showSnackBar(SnackBar(
+      behavior: SnackBarBehavior.floating,
+      margin: const EdgeInsets.fromLTRB(Ld.space4, 0, Ld.space4, Ld.sizeTabbar + 18 + Ld.space3),
+      backgroundColor: c.snack,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Ld.radiusCard)),
+      content: Text('Deleted ${f.name}', style: LdType.label.copyWith(color: c.onSnack)),
+    ));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -69,9 +139,12 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(Ld.space5, Ld.space3, Ld.space5, Ld.space10),
           children: <Widget>[
-            Align(
-              alignment: Alignment.centerLeft,
-              child: LdIconButton(icon: Icons.arrow_back_rounded, label: 'Back', onTap: () => context.pop()),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: <Widget>[
+                LdIconButton(icon: Icons.arrow_back_rounded, label: 'Back', onTap: () => context.pop()),
+                LdIconButton(icon: Icons.more_horiz_rounded, label: 'More', onTap: () => _more(friend)),
+              ],
             ),
             const SizedBox(height: Ld.space4),
             Row(children: <Widget>[

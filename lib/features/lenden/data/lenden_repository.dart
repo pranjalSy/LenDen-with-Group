@@ -351,6 +351,29 @@ class LendenRepository {
     if (amount > owed) throw SettleError.moreThanOwed(owed);
   }
 
+  /// How many entries a friend has (for the delete warning).
+  Future<int> entryCount(String personId) async {
+    final n = db.entries.id.count();
+    final q = db.selectOnly(db.entries)
+      ..addColumns(<Expression<Object>>[n])
+      ..where(db.entries.personId.equals(personId));
+    return (await q.getSingle()).read(n) ?? 0;
+  }
+
+  /// Deletes a friend with all their entries and group places (the tables
+  /// cascade). A split bill left with no one in it goes too, as when its
+  /// last share is deleted (TRD "Delete aur Undo").
+  Future<void> deletePerson(String id) {
+    return db.transaction(() async {
+      await (db.delete(db.persons)..where((p) => p.id.equals(id))).go();
+      await db.customUpdate(
+        'DELETE FROM bills WHERE id NOT IN (SELECT bill_id FROM entries WHERE bill_id IS NOT NULL)',
+        updates: <TableInfo<Table, Object?>>{db.bills},
+        updateKind: UpdateKind.delete,
+      );
+    });
+  }
+
   /// Puts a deleted entry back with the same id.
   Future<void> restoreEntry(EntryRow row) => db.into(db.entries).insert(row);
 }

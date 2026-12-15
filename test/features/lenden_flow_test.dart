@@ -48,6 +48,7 @@ Future<void> addLent(WidgetTester t, {required String amount, required String na
 
 void main() {
   settleTests();
+  deleteFriendTests();
   testWidgets('the form checks amount and friend before saving', (t) async {
     final env = await openApp(t);
     await t.tap(find.bySemanticsLabel('Add'));
@@ -246,6 +247,38 @@ void settleTests() {
     await t.tap(find.text('Save ₹1,200'));
     await settle(t);
     expect(find.text('All settled with Rahul'), findsOneWidget);
+    await env.done(t);
+  });
+}
+
+void deleteFriendTests() {
+  testWidgets('deleting a friend who still owes warns first, then removes them', (t) async {
+    final env = await openLedger(t, type: 'gave', paise: 120000);
+    await t.tap(find.bySemanticsLabel('More'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Delete Rahul'));
+    await settle(t);
+    expect(find.text('Delete Rahul Sharma?'), findsOneWidget);
+    expect(
+      find.text("Rahul still owes you ₹1,200. Their 1 entry will be deleted too. This can't be undone."),
+      findsOneWidget,
+    );
+
+    await t.tap(find.text('Cancel'));
+    await settle(t);
+    expect(find.text('Rahul owes you'), findsOneWidget, reason: 'Cancel keeps everything');
+
+    await t.tap(find.bySemanticsLabel('More'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Delete Rahul'));
+    await settle(t);
+    await t.tap(find.text('Delete'));
+    await settle(t);
+    expect(find.text('Deleted Rahul Sharma'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('^Rahul Sharma')), findsNothing);
+    final left = await t.runAsync(() => env.db.select(env.db.entries).get());
+    expect(left, isEmpty);
+    await t.pump(const Duration(seconds: 5));
     await env.done(t);
   });
 }

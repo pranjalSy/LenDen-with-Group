@@ -125,6 +125,36 @@ void main() {
     expect(() => repo.updateSettlement(id, Money.units(1201)), throwsA(isA<SettleError>()));
   });
 
+  test('deleting a friend removes their entries and bills left empty', () async {
+    final r = await repo.addPerson('Rahul');
+    final p = await repo.addPerson('Priya');
+    await repo.addEntry(draft(EntryType.gave, 100, personId: r));
+    await repo.addEntry(draft(EntryType.took, 50, personId: r));
+    const ts = 1765800000000;
+    // Bill 1 only has Rahul; bill 2 has Rahul and Priya.
+    for (final b in <String>['b1', 'b2']) {
+      await db.into(db.bills).insert(BillsCompanion.insert(
+          id: b, note: 'Dinner', date: '2026-12-15', userIncluded: true, userSharePaise: 100,
+          createdAt: ts, updatedAt: ts));
+    }
+    await db.into(db.entries).insert(EntriesCompanion.insert(
+        id: 's1', personId: r, type: 'gave', amountPaise: 100, date: '2026-12-15', billId: const Value('b1'),
+        createdAt: ts, updatedAt: ts));
+    await db.into(db.entries).insert(EntriesCompanion.insert(
+        id: 's2', personId: r, type: 'gave', amountPaise: 100, date: '2026-12-15', billId: const Value('b2'),
+        createdAt: ts, updatedAt: ts));
+    await db.into(db.entries).insert(EntriesCompanion.insert(
+        id: 's3', personId: p, type: 'gave', amountPaise: 100, date: '2026-12-15', billId: const Value('b2'),
+        createdAt: ts, updatedAt: ts));
+    expect(await repo.entryCount(r), 4);
+
+    await repo.deletePerson(r);
+    expect(await repo.friend(r), isNull);
+    expect(await repo.entryCount(r), 0);
+    expect((await db.select(db.bills).get()).map((b) => b.id), <String>['b2']);
+    expect(await repo.entryCount(p), 1);
+  });
+
   test('edit changes the entry; delete returns it and restore puts it back', () async {
     final r = await repo.addPerson('Rahul');
     final id = await repo.addEntry(draft(EntryType.gave, 500, personId: r));
