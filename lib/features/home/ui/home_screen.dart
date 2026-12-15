@@ -17,6 +17,7 @@ import '../../lenden/logic/lenden_providers.dart';
 import '../../lenden/ui/period_sheet.dart';
 import '../../../shared/widgets/ld_card.dart';
 import '../../../shared/widgets/screen_scaffold.dart';
+import '../../../shared/widgets/wordmark.dart';
 
 /// Home tab: the all-time balance, You'll get / You owe, then this month's
 /// entries as separate tiles grouped by day.
@@ -44,6 +45,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         : (overall.isNegative ? MoneyDirection.owe : MoneyDirection.neutral);
     return ScreenScaffold(
       title: 'LenDen',
+      titleWidget: Wordmark(style: LdType.title.copyWith(color: c.text), brand: c.brand),
       trailing: const LdIconButton(icon: Icons.search_rounded, label: 'Search'),
       children: <Widget>[
         const SizedBox(height: Ld.space4),
@@ -80,7 +82,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           EntryDayList(
             items: items,
             now: now,
-            onTap: (e) => context.push('/contacts/${e.row.personId}'),
+            // A Bill tile opens its group, or the friend if it has none (PRD).
+            onTap: (e) => context.push(
+              e.billGroupId != null ? '/groups/${e.billGroupId}' : '/contacts/${e.row.personId}',
+            ),
             onEdit: (e) => editEntry(context, e),
             onDelete: (e) => deleteEntryWithUndo(context, ref, e, onHome: true),
           ),

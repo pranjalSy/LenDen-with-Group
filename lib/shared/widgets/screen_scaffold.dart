@@ -5,9 +5,12 @@ import '../../core/theme/app_theme.dart';
 /// A tab screen: large left-aligned title, optional trailing button, and a
 /// scrolling column that leaves room for the floating nav bar.
 class ScreenScaffold extends StatelessWidget {
-  const ScreenScaffold({super.key, required this.title, required this.children, this.trailing});
+  const ScreenScaffold({super.key, required this.title, required this.children, this.trailing, this.titleWidget});
 
   final String title;
+
+  /// Draws the title instead of plain [title] text (Home's wordmark).
+  final Widget? titleWidget;
   final Widget? trailing;
   final List<Widget> children;
 
@@ -29,10 +32,11 @@ class ScreenScaffold extends StatelessWidget {
               child: Row(
                 children: <Widget>[
                   Expanded(
-                    child: Semantics(
-                      header: true,
-                      child: Text(title, style: LdType.title.copyWith(color: c.text)),
-                    ),
+                    child: titleWidget ??
+                        Semantics(
+                          header: true,
+                          child: Text(title, style: LdType.title.copyWith(color: c.text)),
+                        ),
                   ),
                   ?trailing,
                 ],

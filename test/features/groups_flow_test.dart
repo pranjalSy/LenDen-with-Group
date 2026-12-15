@@ -70,6 +70,9 @@ void main() {
     await settle(t);
     await t.tap(find.text('Goa trip'));
     await settle(t);
+    expect(find.text('All settled in this group'), findsOneWidget);
+    await t.tap(find.bySemanticsLabel('Edit group'));
+    await settle(t);
     expect(find.text('Edit group'), findsOneWidget);
     await t.tap(find.byTooltip('Remove Priya'));
     await t.tap(find.text('Icons'));
@@ -77,9 +80,9 @@ void main() {
     await t.tap(find.bySemanticsLabel('Icon flight'));
     await t.tap(find.text('Save'));
     await settle(t);
-    expect(find.text('2 people · no bills yet'), findsOneWidget);
+    expect(find.text('2 people · 0 bills'), findsOneWidget, reason: 'back on the group detail');
 
-    await t.tap(find.text('Goa trip'));
+    await t.tap(find.bySemanticsLabel('Edit group'));
     await settle(t);
     await t.ensureVisible(find.text('Delete group'));
     await t.pumpAndSettle();

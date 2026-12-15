@@ -58,6 +58,38 @@ class LoadedBill {
   DateTime get date => LdDates.fromDb(row.date);
 }
 
+/// One friend's share in a saved bill.
+class BillShare {
+  const BillShare({required this.entryId, required this.personId, required this.name, required this.share, this.locked = false});
+
+  final String entryId;
+  final String personId;
+  final String name;
+  final Money share;
+  final bool locked;
+}
+
+/// A saved bill as Bill detail shows it.
+class BillView {
+  const BillView({required this.row, required this.shares, this.group, this.note});
+
+  final BillRow row;
+  final List<BillShare> shares;
+  final GroupRow? group;
+  final String? note;
+
+  String? get title => row.note.isEmpty ? null : row.note;
+  DateTime get date => LdDates.fromDb(row.date);
+  Money get userShare => Money(row.userIncluded ? row.userSharePaise : 0);
+  Money get friendsTotal => shares.fold(Money.zero, (a, s) => a + s.share);
+
+  /// What the user paid: never stored, always the user's share + the shares.
+  Money get total => userShare + friendsTotal;
+
+  /// People in the bill, the user included when ticked.
+  int get people => shares.length + (row.userIncluded ? 1 : 0);
+}
+
 /// Split bills (TRD "Split engine" Save). A bill's total is never stored:
 /// it is the user's share plus the friends' entries.
 class BillsRepository {
@@ -174,6 +206,50 @@ class BillsRepository {
       row: row,
       split: SplitState.raw(total: total, participants: participants),
       note: entries.isEmpty ? null : entries.first.note,
+    );
+  }
+
+  /// A bill with its shares, live: any change to bills, entries, people or
+  /// groups reloads it. Null once the bill is gone.
+  Stream<BillView?> watchBill(String id) {
+    return db
+        .customSelect('SELECT 1', readsFrom: <ResultSetImplementation<HasResultSet, dynamic>>{
+          db.bills,
+          db.entries,
+          db.persons,
+          db.groups,
+        })
+        .watch()
+        .asyncMap((_) => billView(id));
+  }
+
+  Future<BillView?> billView(String id) async {
+    final row = await (db.select(db.bills)..where((b) => b.id.equals(id))).getSingleOrNull();
+    if (row == null) return null;
+    final q = db.select(db.entries).join(<Join<HasResultSet, dynamic>>[
+      innerJoin(db.persons, db.persons.id.equalsExp(db.entries.personId)),
+    ])
+      ..where(db.entries.billId.equals(id))
+      ..orderBy(<OrderingTerm>[OrderingTerm.asc(db.entries.createdAt)]);
+    final rows = await q.get();
+    final group = row.groupId == null
+        ? null
+        : await (db.select(db.groups)..where((g) => g.id.equals(row.groupId!))).getSingleOrNull();
+    final entries = [for (final r in rows) r.readTable(db.entries)];
+    return BillView(
+      row: row,
+      group: group,
+      note: entries.isEmpty ? null : entries.first.note,
+      shares: <BillShare>[
+        for (final r in rows)
+          BillShare(
+            entryId: r.readTable(db.entries).id,
+            personId: r.readTable(db.persons).id,
+            name: r.readTable(db.persons).name,
+            share: Money(r.readTable(db.entries).amountPaise),
+            locked: r.readTable(db.entries).shareLocked,
+          ),
+      ],
     );
   }
 

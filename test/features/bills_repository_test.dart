@@ -111,4 +111,28 @@ void main() {
     await people.restoreEntry(removed);
     expect((await sharesOf(id)).single.id, share.id);
   });
+
+  test('bill view: shares by name, total from the parts, live after a change', () async {
+    final r = await people.addPerson('Rahul');
+    final p = await people.addPerson('Priya');
+    final id = await bills.saveBill(BillDraft(
+      split: SplitState.start(total: Money.units(900), friendIds: <String>[r, p]).setShare(p, Money.units(400)),
+      date: DateTime(2026, 12, 14),
+      title: 'Dinner',
+      note: 'Pizza',
+    ));
+    final v = (await bills.billView(id))!;
+    expect(v.title, 'Dinner');
+    expect(v.note, 'Pizza');
+    expect(v.total, Money.units(1000));
+    expect(v.userShare, Money.units(300));
+    expect(v.friendsTotal, Money.units(700));
+    expect(v.people, 3);
+    expect(v.shares.map((s) => (s.name, s.share.paise ~/ 100, s.locked)), <Object>[('Rahul', 300, false), ('Priya', 400, true)]);
+
+    final stream = bills.watchBill(id);
+    expect((await stream.first)!.total, Money.units(1000));
+    await bills.deleteBill(id);
+    expect(await stream.first, isNull);
+  });
 }

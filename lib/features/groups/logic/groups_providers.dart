@@ -17,3 +17,8 @@ final groupsRepositoryProvider = Provider<GroupsRepository>(
 final groupsProvider = StreamProvider<List<GroupSummary>>(
   (ref) => ref.watch(groupsRepositoryProvider).watchGroups(),
 );
+
+/// One group's own numbers, live (Group detail).
+final groupViewProvider = StreamProvider.family<GroupView?, String>(
+  (ref, id) => ref.watch(groupsRepositoryProvider).watchGroupView(id),
+);

@@ -146,7 +146,8 @@ class _GroupEditScreenState extends ConsumerState<GroupEditScreen> {
     );
     if (ok != true || !mounted) return;
     await ref.read(groupsRepositoryProvider).deleteGroup(widget.groupId!);
-    if (mounted) context.pop();
+    // Its detail screen is gone too: back to the Groups tab.
+    if (mounted) context.go('/groups');
   }
 
   @override

@@ -64,7 +64,9 @@ Each feature later gets `data/`, `logic/` and `ui/` folders (see the build plan)
 - Groups tab (screen 6) and New / Edit group (screen 8): emoji or icon, unique name, members from contacts or by name (new friends are made on save), Delete group (bills stay). `features/groups/data/groups_repository.dart` with each group's net from its own bills and settlements.
 - Group form (screen 5, `split/ui/group_form_screen.dart`): total, title, group (or none), date, Split between with ticks, typed shares with a lock, Split equally, Add someone, "You'll get from N friends", note. `split/data/bills_repository.dart` saves the bill and one entry per friend in one transaction (entry ids kept on edit), and loads it back. The bill's title is stored in bills.note ('' if none); the form's note goes on each share.
 - Swipe Edit on a bill share opens the whole bill; Delete removes that share, and the bill too when it was the last (Undo brings both back).
-- Not yet: bill detail, group detail (a group tile opens Edit for now).
+- Bill detail (`/bills/:id`): what you paid, each share, the note, Edit and Delete bill.
+- Group detail (`/groups/:id`, screen 7): this group's net, total spent, your share, paid back, members with their group amounts, bills and group settlements; Split a bill and Settle up from there. A group settlement carries entries.group_id and is limited to what that friend owes in the group. A Bill tile on Home opens its group (or the friend).
+- Home's title is the `Wordmark` (D in brand green), shared with the splash.
 
 ## Logo and icons
 

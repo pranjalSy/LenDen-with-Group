@@ -37,13 +37,16 @@ class Friend {
 
 /// One entry for a list, with what the tile needs to say.
 class EntryItem {
-  const EntryItem({required this.row, required this.personName, this.billNote});
+  const EntryItem({required this.row, required this.personName, this.billNote, this.billGroupId});
 
   final EntryRow row;
   final String personName;
 
   /// The bill's note when this entry is someone's share of a split bill.
   final String? billNote;
+
+  /// The group of this share's bill, if any (a Bill tile opens it).
+  final String? billGroupId;
 
   String get id => row.id;
   EntryType get type => row.type == 'gave' ? EntryType.gave : EntryType.took;
@@ -189,6 +192,7 @@ class LendenRepository {
                 row: r.readTable(db.entries),
                 personName: r.readTable(db.persons).name,
                 // A bill without a title stores '' as its note.
+                billGroupId: r.readTableOrNull(db.bills)?.groupId,
                 billNote: switch (r.readTableOrNull(db.bills)?.note) {
                   '' => null,
                   final n => n,
@@ -332,27 +336,50 @@ class LendenRepository {
   /// Records a settlement: the friend paid the user back (when they owed),
   /// or the user paid the friend back (when the user owed). [amount] must be
   /// more than 0 and at most what is owed. Returns the entry id.
-  Future<String> settle(String personId, Money amount, {DateTime? date}) {
+  ///
+  /// With [groupId] (Settle up on a group, TRD entries.group_id) the limit and
+  /// the direction come from what this friend owes inside that group.
+  Future<String> settle(String personId, Money amount, {DateTime? date, String? groupId}) {
     return db.transaction(() async {
       final f = await friend(personId);
       if (f == null) throw const SettleError.noFriend();
-      _checkSettle(amount, f.balance.abs());
+      final owed = groupId == null ? f.balance : await groupNet(groupId, personId);
+      _checkSettle(amount, owed.abs());
       final now = _clock();
       final id = _newId();
       await db.into(db.entries).insert(EntriesCompanion.insert(
             id: id,
             personId: personId,
             // The friend paying back is money the user took, and the other way.
-            type: f.balance.isPositive ? EntryType.took.name : EntryType.gave.name,
+            type: owed.isPositive ? EntryType.took.name : EntryType.gave.name,
             amountPaise: amount.paise,
             date: LdDates.toDb(date ?? now),
             isSettlement: const Value(true),
+            groupId: Value(groupId),
             createdAt: now.millisecondsSinceEpoch,
             updatedAt: now.millisecondsSinceEpoch,
           ));
       return id;
     });
   }
+
+  /// A friend's net inside one group: its bills and its settlements only.
+  Future<Money> groupNet(String groupId, String personId) async {
+    final r = await _groupNetQuery(groupId, personId).getSingle();
+    return Money(r.read<int>('net'));
+  }
+
+  Stream<Money> watchGroupNet(String groupId, String personId) =>
+      _groupNetQuery(groupId, personId).watchSingle().map((r) => Money(r.read<int>('net')));
+
+  Selectable<QueryRow> _groupNetQuery(String groupId, String personId) => db.customSelect(
+        '''
+SELECT COALESCE(SUM(CASE e.type WHEN 'gave' THEN e.amount_paise ELSE -e.amount_paise END), 0) AS net
+FROM entries e LEFT JOIN bills b ON b.id = e.bill_id
+WHERE (b.group_id = ?1 OR e.group_id = ?1) AND e.person_id = ?2''',
+        variables: <Variable<Object>>[Variable<String>(groupId), Variable<String>(personId)],
+        readsFrom: <ResultSetImplementation<HasResultSet, dynamic>>{db.entries, db.bills},
+      );
 
   /// Changes a settlement's amount. The limit is what was owed before it.
   Future<void> updateSettlement(String id, Money amount) {

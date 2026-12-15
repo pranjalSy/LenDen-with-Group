@@ -60,3 +60,8 @@ final entryDatesProvider = StreamProvider.family<Set<String>, ({int year, String
   }
   return (gave: gave, took: took);
 }
+
+/// A friend's net inside one group, live (Settle up on a group).
+final groupNetProvider = StreamProvider.family<Money, ({String groupId, String personId})>(
+  (ref, q) => ref.watch(lendenRepositoryProvider).watchGroupNet(q.groupId, q.personId),
+);

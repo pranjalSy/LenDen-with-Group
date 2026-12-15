@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/ld_tokens.dart';
 import 'logo_mark.dart';
+import 'wordmark.dart';
 
 /// The splash as Flutter draws it (design section "splash"): the app
 /// background, the mark in the middle and the LenDen wordmark at the bottom.
@@ -29,26 +30,17 @@ class SplashView extends StatelessWidget {
             left: 0,
             right: 0,
             bottom: bottomGap,
-            child: Semantics(
-              label: 'LenDen',
-              child: ExcludeSemantics(
-                child: Text.rich(
-                  TextSpan(children: <InlineSpan>[
-                    const TextSpan(text: 'Len'),
-                    TextSpan(text: 'D', style: TextStyle(color: c.brand)),
-                    const TextSpan(text: 'en'),
-                  ]),
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontFamily: 'Roboto',
-                    fontSize: wordSize,
-                    height: 28 / 22,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: -0.2,
-                    color: c.text,
-                    decoration: TextDecoration.none,
-                  ),
-                ),
+            child: Wordmark(
+              textAlign: TextAlign.center,
+              brand: c.brand,
+              style: TextStyle(
+                fontFamily: 'Roboto',
+                fontSize: wordSize,
+                height: 28 / 22,
+                fontWeight: FontWeight.w600,
+                letterSpacing: -0.2,
+                color: c.text,
+                decoration: TextDecoration.none,
               ),
             ),
           ),

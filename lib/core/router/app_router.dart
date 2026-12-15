@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../features/contacts/ui/contacts_screen.dart';
 import '../../features/contacts/ui/ledger_screen.dart';
+import '../../features/groups/ui/group_detail_screen.dart';
 import '../../features/groups/ui/group_edit_screen.dart';
 import '../../features/groups/ui/groups_screen.dart';
 import '../../features/home/ui/home_screen.dart';
@@ -13,6 +14,7 @@ import '../../features/lock/ui/forgot_pin_screens.dart';
 import '../../features/lock/ui/lock_screen.dart';
 import '../../features/onboarding/ui/onboarding_screens.dart';
 import '../../features/settings/ui/settings_screen.dart';
+import '../../features/split/ui/bill_detail_screen.dart';
 import '../../features/split/ui/group_form_screen.dart';
 import 'app_shell.dart';
 
@@ -109,6 +111,16 @@ GoRouter buildRouter({required RouteGuardState Function() state, required Listen
         parentNavigatorKey: rootKey,
         path: '/groups/new',
         pageBuilder: (context, st) => const MaterialPage<void>(fullscreenDialog: true, child: GroupEditScreen()),
+      ),
+      GoRoute(
+        parentNavigatorKey: rootKey,
+        path: '/groups/:id',
+        builder: (context, st) => GroupDetailScreen(groupId: st.pathParameters['id']!),
+      ),
+      GoRoute(
+        parentNavigatorKey: rootKey,
+        path: '/bills/:id',
+        builder: (context, st) => BillDetailScreen(billId: st.pathParameters['id']!),
       ),
       GoRoute(
         parentNavigatorKey: rootKey,

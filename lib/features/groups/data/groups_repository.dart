@@ -57,6 +57,69 @@ class GroupDetail {
   final List<Friend> members;
 }
 
+/// One person's numbers inside a group (screen 7 "Members").
+class GroupMemberLine {
+  const GroupMemberLine({
+    required this.personId,
+    required this.name,
+    required this.billed,
+    required this.bills,
+    required this.paidBack,
+    required this.net,
+  });
+
+  final String personId;
+  final String name;
+
+  /// Their shares across this group's bills.
+  final Money billed;
+  final int bills;
+
+  /// What they paid back through this group's settlements.
+  final Money paidBack;
+
+  /// Plus: they owe the user in this group.
+  final Money net;
+}
+
+/// One of the group's bills (screen 7 "Bills").
+class GroupBillLine {
+  const GroupBillLine({required this.row, required this.total, required this.people});
+
+  final BillRow row;
+  final Money total;
+  final int people;
+
+  String get title => row.note.isEmpty ? 'Bill' : row.note;
+  DateTime get date => LdDates.fromDb(row.date);
+}
+
+/// Everything Group detail shows, from this group's bills and settlements only.
+class GroupView {
+  const GroupView({
+    required this.row,
+    required this.memberCount,
+    required this.members,
+    required this.bills,
+    required this.settlements,
+  });
+
+  final GroupRow row;
+
+  /// Friends saved in the group (the user is in too).
+  final int memberCount;
+  final List<GroupMemberLine> members;
+  final List<GroupBillLine> bills;
+  final List<EntryItem> settlements;
+
+  int get people => memberCount + 1;
+  Money get totalSpent => bills.fold(Money.zero, (a, b) => a + b.total);
+  Money get yourShare =>
+      bills.fold(Money.zero, (a, b) => a + Money(b.row.userIncluded ? b.row.userSharePaise : 0));
+  Money get paidBack => members.fold(Money.zero, (a, m) => a + m.paidBack);
+  Money get net => members.fold(Money.zero, (a, m) => a + m.net);
+}
+
 /// Saved groups (PRD Feature 3): a shortcut for who is usually in a bill.
 class GroupsRepository {
   GroupsRepository(this.db, this.people, {DateTime Function()? clock, String Function()? newId})
@@ -167,6 +230,116 @@ ORDER BY g.name COLLATE NOCASE''',
       }
       return gid;
     });
+  }
+
+  /// A group's own numbers, live: any change to its tables reloads it.
+  /// Null once the group is gone.
+  Stream<GroupView?> watchGroupView(String id) {
+    return db
+        .customSelect('SELECT 1', readsFrom: <ResultSetImplementation<HasResultSet, dynamic>>{
+          db.groups,
+          db.groupMembers,
+          db.bills,
+          db.entries,
+          db.persons,
+        })
+        .watch()
+        .asyncMap((_) => groupView(id));
+  }
+
+  Future<GroupView?> groupView(String id) async {
+    final row = await (db.select(db.groups)..where((g) => g.id.equals(id))).getSingleOrNull();
+    if (row == null) return null;
+    final memberIds =
+        await (db.select(db.groupMembers)..where((m) => m.groupId.equals(id))).map((m) => m.personId).get();
+
+    final bills = await db.customSelect(
+      '''
+SELECT b.*,
+  (SELECT COUNT(*) FROM entries e WHERE e.bill_id = b.id) AS friends,
+  (SELECT COALESCE(SUM(e.amount_paise), 0) FROM entries e WHERE e.bill_id = b.id) AS shares
+FROM bills b WHERE b.group_id = ?1
+ORDER BY b.date DESC, b.created_at DESC''',
+      variables: <Variable<Object>>[Variable<String>(id)],
+      readsFrom: <ResultSetImplementation<HasResultSet, dynamic>>{db.bills, db.entries},
+    ).get();
+
+    final lines = await db.customSelect(
+      '''
+SELECT e.person_id AS pid, p.name AS name,
+  COALESCE(SUM(CASE WHEN e.bill_id IS NOT NULL THEN e.amount_paise ELSE 0 END), 0) AS billed,
+  COUNT(DISTINCT e.bill_id) AS bills,
+  COALESCE(SUM(CASE WHEN e.is_settlement = 1 AND e.type = 'took' THEN e.amount_paise ELSE 0 END), 0) AS paid_back,
+  COALESCE(SUM(CASE e.type WHEN 'gave' THEN e.amount_paise ELSE -e.amount_paise END), 0) AS net
+FROM entries e
+JOIN persons p ON p.id = e.person_id
+LEFT JOIN bills b ON b.id = e.bill_id
+WHERE b.group_id = ?1 OR e.group_id = ?1
+GROUP BY e.person_id''',
+      variables: <Variable<Object>>[Variable<String>(id)],
+      readsFrom: <ResultSetImplementation<HasResultSet, dynamic>>{db.entries, db.persons, db.bills},
+    ).get();
+
+    final byId = <String, GroupMemberLine>{
+      for (final r in lines)
+        r.read<String>('pid'): GroupMemberLine(
+          personId: r.read<String>('pid'),
+          name: r.read<String>('name'),
+          billed: Money(r.read<int>('billed')),
+          bills: r.read<int>('bills'),
+          paidBack: Money(r.read<int>('paid_back')),
+          net: Money(r.read<int>('net')),
+        ),
+    };
+    // Saved members with nothing yet show too, at 0.
+    for (final pid in memberIds) {
+      if (byId.containsKey(pid)) continue;
+      final f = await people.friend(pid);
+      if (f != null) {
+        byId[pid] = GroupMemberLine(
+          personId: pid,
+          name: f.name,
+          billed: Money.zero,
+          bills: 0,
+          paidBack: Money.zero,
+          net: Money.zero,
+        );
+      }
+    }
+    final members = byId.values.toList()
+      ..sort((a, b) {
+        final c = b.net.paise.compareTo(a.net.paise);
+        return c != 0 ? c : a.name.toLowerCase().compareTo(b.name.toLowerCase());
+      });
+
+    final settleQ = db.select(db.entries).join(<Join<HasResultSet, dynamic>>[
+      innerJoin(db.persons, db.persons.id.equalsExp(db.entries.personId)),
+    ])
+      ..where(db.entries.groupId.equals(id) & db.entries.isSettlement.equals(true))
+      ..orderBy(<OrderingTerm>[OrderingTerm.desc(db.entries.date), OrderingTerm.desc(db.entries.createdAt)]);
+    final settlements = <EntryItem>[
+      for (final r in await settleQ.get())
+        EntryItem(row: r.readTable(db.entries), personName: r.readTable(db.persons).name),
+    ];
+
+    return GroupView(
+      row: row,
+      memberCount: memberIds.length,
+      members: members,
+      settlements: settlements,
+      bills: <GroupBillLine>[
+        for (final r in bills)
+          () {
+            final b = db.bills.map(r.data);
+            final friends = r.read<int>('friends');
+            return GroupBillLine(
+              row: b,
+              total: Money((b.userIncluded ? b.userSharePaise : 0) + r.read<int>('shares')),
+              people: friends + (b.userIncluded ? 1 : 0),
+            );
+          }(),
+      ],
+    );
   }
 
   /// Deletes a group. Its bills stay in each friend's ledger (the bills

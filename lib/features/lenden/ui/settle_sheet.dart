@@ -22,6 +22,7 @@ Future<void> showSettleSheet(
   BuildContext context, {
   required String personId,
   EntryItem? editing,
+  String? groupId,
   bool aboveNav = false,
 }) async {
   final done = await showModalBottomSheet<_Settled>(
@@ -31,7 +32,7 @@ Future<void> showSettleSheet(
     useSafeArea: true,
     backgroundColor: context.ld.surface,
     shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(Ld.radiusSheet))),
-    builder: (context) => SettleSheet(personId: personId, editing: editing),
+    builder: (context) => SettleSheet(personId: personId, editing: editing, groupId: groupId),
   );
   if (done == null || !context.mounted) return;
   HapticFeedback.lightImpact();
@@ -52,10 +53,13 @@ class _Settled {
 }
 
 class SettleSheet extends ConsumerStatefulWidget {
-  const SettleSheet({super.key, required this.personId, this.editing});
+  const SettleSheet({super.key, required this.personId, this.editing, this.groupId});
 
   final String personId;
   final EntryItem? editing;
+
+  /// Settle only what is owed inside this group (Settle up on a group).
+  final String? groupId;
 
   @override
   ConsumerState<SettleSheet> createState() => _SettleSheetState();
@@ -91,7 +95,7 @@ class _SettleSheetState extends ConsumerState<SettleSheet> {
         if (mounted) Navigator.pop(context);
         return;
       }
-      final id = await repo.settle(f.id, amount);
+      final id = await repo.settle(f.id, amount, groupId: widget.groupId);
       final message = balanceBefore.isPositive
           ? 'Settled ${fmt.format(amount)} with $first'
           : 'Paid ${fmt.format(amount)} to $first';
@@ -125,7 +129,11 @@ class _SettleSheetState extends ConsumerState<SettleSheet> {
     if (f == null) return const SizedBox(height: 200);
 
     // What was owed before this sheet's settlement (for an edit, before it).
-    final before = widget.editing == null ? f.balance : f.balance - widget.editing!.signed;
+    final groupNet =
+        widget.groupId == null ? null : ref.watch(groupNetProvider((groupId: widget.groupId!, personId: f.id))).value;
+    if (widget.groupId != null && groupNet == null) return const SizedBox(height: 200);
+    final balance = groupNet ?? f.balance;
+    final before = widget.editing == null ? balance : balance - widget.editing!.signed;
     final owed = before.abs();
     final theyOwe = before.isPositive;
     final first = f.firstName;

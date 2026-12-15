@@ -55,7 +55,7 @@ class GroupsScreen extends ConsumerWidget {
           for (final g in groups)
             Padding(
               padding: const EdgeInsets.only(bottom: Ld.spaceTile),
-              child: _GroupTile(group: g, onTap: () => context.push('/groups/${g.id}/edit')),
+              child: _GroupTile(group: g, onTap: () => context.push('/groups/${g.id}')),
             ),
         ],
       ],

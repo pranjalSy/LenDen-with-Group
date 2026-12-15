@@ -87,4 +87,47 @@ void main() {
     expect(bill.groupId, isNull);
     expect((await people.friend(r))!.balance, Money.units(300 - 100 + 999));
   });
+
+  test("group view: each member's numbers, bills, settlements and stats", () async {
+    final r = await people.addPerson('Rahul');
+    final p = await people.addPerson('Priya');
+    final gid = await groups.saveGroup(
+      name: 'Gang',
+      iconKind: 'emoji',
+      iconValue: '🎓',
+      members: <MemberDraft>[MemberDraft.existing(r, 'Rahul'), MemberDraft.existing(p, 'Priya')],
+    );
+    Future<void> bill(String id, String date, int you, Map<String, int> shares) async {
+      await db.into(db.bills).insert(BillsCompanion.insert(
+          id: id, note: id == 'b1' ? 'Dinner' : '', date: date, userIncluded: true, userSharePaise: you * 100,
+          groupId: Value(gid), createdAt: ts, updatedAt: ts));
+      for (final e in shares.entries) {
+        await db.into(db.entries).insert(EntriesCompanion.insert(
+            id: '$id-${e.key}', personId: e.key, type: 'gave', amountPaise: e.value * 100, date: date,
+            billId: Value(id), createdAt: ts, updatedAt: ts));
+      }
+    }
+
+    await bill('b1', '2026-12-14', 200, <String, int>{r: 200, p: 350});
+    await bill('b2', '2026-12-06', 240, <String, int>{r: 240, p: 240});
+    await people.settle(p, Money.units(240), groupId: gid);
+    expect(await people.groupNet(gid, p), Money.units(350));
+    expect(
+      () => people.settle(p, Money.units(351), groupId: gid),
+      throwsA(isA<SettleError>()),
+      reason: 'only what Priya owes in this group',
+    );
+
+    final v = (await groups.groupView(gid))!;
+    expect(v.people, 3);
+    expect(v.bills.map((b) => (b.title, b.total.paise ~/ 100, b.people)), <Object>[('Dinner', 750, 3), ('Bill', 720, 3)]);
+    expect(v.totalSpent, Money.units(1470));
+    expect(v.yourShare, Money.units(440));
+    expect(v.paidBack, Money.units(240));
+    expect(v.net, Money.units(1030 - 240));
+    final priya = v.members.firstWhere((m) => m.personId == p);
+    expect((priya.billed, priya.bills, priya.paidBack, priya.net), (Money.units(590), 2, Money.units(240), Money.units(350)));
+    expect(v.settlements.single.row.groupId, gid);
+    expect(v.members.first.personId, r, reason: 'biggest balance first');
+  });
 }

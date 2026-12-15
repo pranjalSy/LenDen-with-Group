@@ -12,3 +12,8 @@ final billsRepositoryProvider = Provider<BillsRepository>(
     clock: ref.watch(clockProvider),
   ),
 );
+
+/// One saved bill, live (Bill detail).
+final billViewProvider = StreamProvider.family<BillView?, String>(
+  (ref, id) => ref.watch(billsRepositoryProvider).watchBill(id),
+);
