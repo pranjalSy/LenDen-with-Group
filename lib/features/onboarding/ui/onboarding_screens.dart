@@ -212,7 +212,16 @@ class _CreatePinScreenState extends ConsumerState<CreatePinScreen> {
 
 /// Step 3: security question and its answer (typed twice).
 class QuestionScreen extends ConsumerStatefulWidget {
-  const QuestionScreen({super.key});
+  const QuestionScreen({super.key, this.step = 3, this.onDone, this.initialQuestion});
+
+  /// Step number in the bar; null hides it (Settings reuses this screen).
+  final int? step;
+
+  /// Called with the question and answer; default goes on with onboarding.
+  final Future<void> Function(String question, String answer)? onDone;
+
+  /// The question to start on (Settings: the current one).
+  final String? initialQuestion;
 
   @override
   ConsumerState<QuestionScreen> createState() => _QuestionScreenState();
@@ -225,6 +234,17 @@ class _QuestionScreenState extends ConsumerState<QuestionScreen> {
   final TextEditingController _again = TextEditingController();
   String? _ownError, _answerError, _againError;
   bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final q = widget.initialQuestion;
+    if (q != null && q.isNotEmpty) {
+      final i = kSecurityQuestions.indexOf(q);
+      _choice = i;
+      if (i < 0) _own.text = q;
+    }
+  }
 
   @override
   void dispose() {
@@ -244,6 +264,12 @@ class _QuestionScreenState extends ConsumerState<QuestionScreen> {
           : null;
     });
     if (_ownError != null || _answerError != null || _againError != null) return;
+    if (widget.onDone != null) {
+      setState(() => _busy = true);
+      await widget.onDone!(q, _answer.text);
+      if (mounted) setState(() => _busy = false);
+      return;
+    }
     ref.read(onboardingProvider.notifier).setQuestion(q, _answer.text);
 
     setState(() => _busy = true);
@@ -294,12 +320,12 @@ class _QuestionScreenState extends ConsumerState<QuestionScreen> {
           ),
         );
     return StepFrame(
-      step: 3,
+      step: widget.step,
       onBack: () => context.pop(),
-      bottom: PrimaryButton(label: 'Continue', onPressed: _next, busy: _busy),
+      bottom: PrimaryButton(label: widget.onDone == null ? 'Continue' : 'Save', onPressed: _next, busy: _busy),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: <Widget>[
-        const StepHeading(
-          title: 'Pick a security question',
+        StepHeading(
+          title: widget.onDone == null ? 'Pick a security question' : 'Change your security question',
           body: 'If you forget your PIN, the answer lets you set a new one.',
         ),
         const SizedBox(height: Ld.space5),

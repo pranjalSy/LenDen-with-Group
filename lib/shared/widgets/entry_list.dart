@@ -65,6 +65,7 @@ class PeriodBar extends StatelessWidget {
           child: Align(
             alignment: Alignment.centerLeft,
             child: Semantics(
+              container: true,
               button: true,
               label: '${period.label()}, change period',
               onTap: onOpen,
@@ -149,11 +150,14 @@ class PeriodHeader extends StatelessWidget {
     return GestureDetector(
       behavior: HitTestBehavior.translucent,
       onHorizontalDragEnd: _swipe,
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: <Widget>[
-        PeriodBar(period: period, now: now, onChanged: onChanged, onOpen: onOpen),
-        const SizedBox(height: Ld.space3),
-        MonthSummary(items: items, label: period.summaryLabel(now)),
-      ]),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          PeriodBar(period: period, now: now, onChanged: onChanged, onOpen: onOpen),
+          const SizedBox(height: Ld.space3),
+          MonthSummary(items: items, label: period.summaryLabel(now)),
+        ],
+      ),
     );
   }
 }
@@ -176,23 +180,27 @@ class MonthSummary extends StatelessWidget {
         AmountText(m, style: LdType.caption, direction: d, colorAmount: true),
       ],
     );
-    // Wraps to a second line when amounts or the font size get big.
-    return Wrap(
-      alignment: WrapAlignment.spaceBetween,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: Ld.space3,
-      runSpacing: Ld.space1,
-      children: <Widget>[
-        Text(label, style: LdType.caption.copyWith(color: c.textSecondary)),
-        Wrap(
-          spacing: Ld.space3,
-          runSpacing: Ld.space1,
-          children: <Widget>[
-            part('You gave ', c.get, s.gave, MoneyDirection.get),
-            part('You took ', c.owe, s.took, MoneyDirection.owe),
-          ],
-        ),
-      ],
+    // Wraps to a second line when amounts or the font size get big. Its own
+    // node, so screen readers don't merge it into the period pill.
+    return Semantics(
+      container: true,
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: Ld.space3,
+        runSpacing: Ld.space1,
+        children: <Widget>[
+          Text(label, style: LdType.caption.copyWith(color: c.textSecondary)),
+          Wrap(
+            spacing: Ld.space3,
+            runSpacing: Ld.space1,
+            children: <Widget>[
+              part('You gave ', c.get, s.gave, MoneyDirection.get),
+              part('You took ', c.owe, s.took, MoneyDirection.owe),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

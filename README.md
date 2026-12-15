@@ -68,6 +68,12 @@ Each feature later gets `data/`, `logic/` and `ui/` folders (see the build plan)
 - Group detail (`/groups/:id`, screen 7): this group's net, total spent, your share, paid back, members with their group amounts, bills and group settlements; Split a bill and Settle up from there. A group settlement carries entries.group_id and is limited to what that friend owes in the group. A Bill tile on Home opens its group (or the friend).
 - Home's title is the `Wordmark` (D in brand green), shared with the splash.
 
+## Settings (Phase 6, first part)
+
+- Settings tab (screen 12): profile name (pencil), Security (Change PIN, fingerprint switch, Security question), Appearance (Theme), Money (Currency, Number format, Week starts on), Data (Contacts access), and Delete all data in red.
+- `/settings/pin`, `/settings/question`, `/settings/delete` first ask for the current PIN (`ConfirmPinView`, same 5-tries wait as the lock). Delete all data then asks twice and resets the app.
+- Not yet: CSV export / import, PDF export, Glass level.
+
 ## Logo and icons
 
 The mark is "Rupaya chakra": a rupee inside two arrows with solid heads going round (money goes out and comes back), white and mint on brand green #0F5C45.

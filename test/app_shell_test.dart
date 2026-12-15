@@ -44,7 +44,11 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Theme'), findsOneWidget);
     expect(find.text('1,00,000'), findsOneWidget);
+    await Scrollable.ensureVisible(t.element(find.text('Number format')), alignment: 0.5);
+    await t.pumpAndSettle();
     await t.tap(find.text('Number format'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('International  100,000'));
     await t.pumpAndSettle();
     expect(find.text('100,000'), findsOneWidget);
 

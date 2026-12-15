@@ -36,6 +36,7 @@ class LdIconButton extends StatelessWidget {
     final c = context.ld;
     final enabled = onTap != null;
     return Semantics(
+      container: true,
       button: true,
       enabled: enabled,
       label: label,

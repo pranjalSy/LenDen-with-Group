@@ -24,7 +24,7 @@ void main() {
     await t.tap(find.bySemanticsLabel('Groups'));
     await settle(t);
     expect(find.text('No groups yet'), findsOneWidget);
-    await t.tap(find.bySemanticsLabel('New group'));
+    await t.tap(find.bySemanticsLabel('New group').first);
     await settle(t);
     expect(find.text('New group'), findsOneWidget);
 

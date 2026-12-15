@@ -140,7 +140,12 @@ void main() {
     final env = await openApp(t);
     await t.tap(find.bySemanticsLabel('Settings'));
     await settle(t);
+    // Bring the row to the middle, clear of the floating tab bar.
+    await Scrollable.ensureVisible(t.element(find.text('Week starts on')), alignment: 0.5);
+    await t.pumpAndSettle();
     await t.tap(find.text('Week starts on'));
+    await settle(t);
+    await t.tap(find.text('Sunday'));
     await settle(t);
     expect(find.text('Sunday'), findsOneWidget);
     await t.tap(find.bySemanticsLabel('Home'));

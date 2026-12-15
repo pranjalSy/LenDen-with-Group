@@ -13,6 +13,7 @@ import '../../features/lenden/ui/lenden_form_screen.dart';
 import '../../features/lock/ui/forgot_pin_screens.dart';
 import '../../features/lock/ui/lock_screen.dart';
 import '../../features/onboarding/ui/onboarding_screens.dart';
+import '../../features/settings/ui/security_screens.dart';
 import '../../features/settings/ui/settings_screen.dart';
 import '../../features/split/ui/bill_detail_screen.dart';
 import '../../features/split/ui/group_form_screen.dart';
@@ -107,6 +108,13 @@ GoRouter buildRouter({required RouteGuardState Function() state, required Listen
           child: GroupFormScreen(billId: st.pathParameters['id']),
         ),
       ),
+      GoRoute(parentNavigatorKey: rootKey, path: '/settings/pin', builder: (context, st) => const ChangePinScreen()),
+      GoRoute(
+        parentNavigatorKey: rootKey,
+        path: '/settings/question',
+        builder: (context, st) => const ChangeQuestionScreen(),
+      ),
+      GoRoute(parentNavigatorKey: rootKey, path: '/settings/delete', builder: (context, st) => const DeleteAllScreen()),
       GoRoute(
         parentNavigatorKey: rootKey,
         path: '/groups/new',

@@ -129,6 +129,9 @@ class AppSettingsNotifier extends Notifier<AppSettings> {
   Future<void> setCurrency(String code) => update((s) => s.copyWith(currencyCode: code));
   Future<void> setNumberStyle(NumberStyle style) => update((s) => s.copyWith(numberStyle: style));
   Future<void> setWeekStartsMonday(bool monday) => update((s) => s.copyWith(weekStartsMonday: monday));
+  Future<void> setUserName(String name) => update((s) => s.copyWith(userName: name));
+  Future<void> setSecurityQuestion(String q) => update((s) => s.copyWith(securityQuestion: q));
+  Future<void> setBiometric(bool on) => update((s) => s.copyWith(biometricEnabled: on));
 }
 
 final appSettingsProvider = NotifierProvider<AppSettingsNotifier, AppSettings>(AppSettingsNotifier.new);
