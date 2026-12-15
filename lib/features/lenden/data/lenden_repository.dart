@@ -79,6 +79,15 @@ class EntryDraft {
   final String? note;
 }
 
+/// What [LendenRepository.deleteEntry] removed.
+class DeletedEntry {
+  const DeletedEntry(this.entry, this.bill);
+  final EntryRow entry;
+
+  /// The bill, when this was its last share.
+  final BillRow? bill;
+}
+
 /// A friend's name is already taken by another friend (names are unique).
 class DuplicateNameError implements Exception {
   const DuplicateNameError(this.name);
@@ -179,7 +188,11 @@ class LendenRepository {
               EntryItem(
                 row: r.readTable(db.entries),
                 personName: r.readTable(db.persons).name,
-                billNote: r.readTableOrNull(db.bills)?.note,
+                // A bill without a title stores '' as its note.
+                billNote: switch (r.readTableOrNull(db.bills)?.note) {
+                  '' => null,
+                  final n => n,
+                },
               ),
           ],
         );
@@ -296,12 +309,23 @@ class LendenRepository {
     return byName?.id ?? await addPerson(name, phone: phone);
   }
 
-  /// Deletes an entry and returns it, so Undo can put it back.
-  Future<EntryRow?> deleteEntry(String id) {
+  /// Deletes an entry and returns what went, so Undo can put it back. A
+  /// bill share goes like an untick; if no one is left in the bill, the
+  /// bill goes too (TRD "Delete aur Undo").
+  Future<DeletedEntry?> deleteEntry(String id) {
     return db.transaction(() async {
       final row = await entry(id);
-      if (row != null) await (db.delete(db.entries)..where((e) => e.id.equals(id))).go();
-      return row;
+      if (row == null) return null;
+      await (db.delete(db.entries)..where((e) => e.id.equals(id))).go();
+      BillRow? bill;
+      if (row.billId != null) {
+        final left = await (db.select(db.entries)..where((e) => e.billId.equals(row.billId!))).get();
+        if (left.isEmpty) {
+          bill = await (db.select(db.bills)..where((b) => b.id.equals(row.billId!))).getSingleOrNull();
+          await (db.delete(db.bills)..where((b) => b.id.equals(row.billId!))).go();
+        }
+      }
+      return DeletedEntry(row, bill);
     });
   }
 
@@ -374,6 +398,9 @@ class LendenRepository {
     });
   }
 
-  /// Puts a deleted entry back with the same id.
-  Future<void> restoreEntry(EntryRow row) => db.into(db.entries).insert(row);
+  /// Puts a deleted entry (and its bill, if that went too) back, same ids.
+  Future<void> restoreEntry(DeletedEntry d) => db.transaction(() async {
+        if (d.bill != null) await db.into(db.bills).insert(d.bill!);
+        await db.into(db.entries).insert(d.entry);
+      });
 }

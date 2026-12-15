@@ -6,12 +6,12 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import 'app.dart';
+import 'shared/widgets/splash_view.dart';
 import 'core/db/database.dart';
 import 'core/db/db_connection.dart';
 import 'core/db/db_providers.dart';
 import 'core/security/secret_store.dart';
 import 'core/settings/app_settings.dart';
-import 'core/theme/app_theme.dart';
 import 'features/lock/logic/lock_logic.dart';
 
 /// Opens the encrypted database, reads the settings, then starts the app.
@@ -33,9 +33,15 @@ class _BootstrapState extends State<Bootstrap> {
   late Future<_Booted> _boot = _load();
   Key _scopeKey = UniqueKey();
 
+  /// The splash stays at least this long, so it reads as a splash and not
+  /// a flicker; opening the database usually takes less.
+  static const Duration minSplash = Duration(milliseconds: 800);
+
   static Future<_Booted> _load() async {
+    final shown = Future<void>.delayed(minSplash);
     final db = await openLenDenDatabase();
     final settings = await SettingsRepository(db).load();
+    await shown;
     return _Booted(db, settings);
   }
 
@@ -61,21 +67,25 @@ class _BootstrapState extends State<Bootstrap> {
       future: _boot,
       builder: (context, snap) {
         final b = snap.data;
-        if (b == null) {
-          // Same colour as the splash, so there is no flash.
-          final dark = MediaQuery.platformBrightnessOf(context) == Brightness.dark;
-          return ColoredBox(color: dark ? LdColors.dark.bg : LdColors.light.bg);
-        }
-        return ProviderScope(
-          key: _scopeKey,
-          overrides: [
-            databaseProvider.overrideWithValue(b.db),
-            initialSettingsProvider.overrideWithValue(b.settings),
-            appResetProvider.overrideWithValue(() => _reset(b.db)),
-          ],
-          child: const LenDenApp(),
+        // The same picture as Android's splash while the database opens, then
+        // a short fade into the app.
+        return AnimatedSwitcher(
+          duration: const Duration(milliseconds: 280),
+          child: b == null ? const SplashView(key: ValueKey<String>('splash')) : _app(b),
         );
       },
+    );
+  }
+
+  Widget _app(_Booted b) {
+    return ProviderScope(
+      key: _scopeKey,
+      overrides: [
+        databaseProvider.overrideWithValue(b.db),
+        initialSettingsProvider.overrideWithValue(b.settings),
+        appResetProvider.overrideWithValue(() => _reset(b.db)),
+      ],
+      child: const LenDenApp(),
     );
   }
 }

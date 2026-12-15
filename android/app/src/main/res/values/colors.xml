@@ -5,4 +5,7 @@
     <color name="ld_on_brand">#FFFFFF</color>
     <!-- The launcher icon keeps the light brand green in dark mode too. -->
     <color name="ld_launcher_bg">#0F5C45</color>
+    <!-- The logo's own colours: the same in light and dark (no values-night copy). -->
+    <color name="ld_logo_mint">#7FD8B4</color>
+    <color name="ld_logo_white">#FFFFFF</color>
 </resources>

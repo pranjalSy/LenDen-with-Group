@@ -6,6 +6,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/entry_list.dart';
 import '../../../shared/widgets/ld_card.dart';
 import '../../../shared/widgets/step_frame.dart';
+import '../../../shared/widgets/text_dialog.dart';
 import '../../lenden/data/lenden_repository.dart';
 import '../../lenden/ui/friend_picker.dart';
 import '../data/groups_repository.dart';
@@ -88,25 +89,15 @@ class _GroupEditScreenState extends ConsumerState<GroupEditScreen> {
   }
 
   Future<void> _customEmoji() async {
-    final ctl = TextEditingController();
-    final e = await showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Any emoji'),
-        content: TextField(
-          controller: ctl,
-          autofocus: true,
-          textAlign: TextAlign.center,
-          style: const TextStyle(fontSize: 32),
-          decoration: const InputDecoration(hintText: '🙂'),
-        ),
-        actions: <Widget>[
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-          TextButton(onPressed: () => Navigator.pop(context, ctl.text.trim()), child: const Text('Use it')),
-        ],
-      ),
+    final typed = await showTextDialog(
+      context,
+      title: 'Any emoji',
+      action: 'Use it',
+      hint: '🙂',
+      style: const TextStyle(fontSize: 32),
+      textAlign: TextAlign.center,
     );
-    ctl.dispose();
+    final e = typed?.trim();
     if (e == null || e.isEmpty || !mounted) return;
     // Keep only the first character as the user sees it (an emoji can be
     // several code units).

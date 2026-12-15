@@ -6,6 +6,7 @@ import '../../../core/security/security_providers.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/ld_card.dart';
 import '../../../shared/widgets/pin_pad.dart';
+import '../../../shared/widgets/logo_mark.dart';
 import '../../../shared/widgets/step_frame.dart';
 import '../logic/onboarding_controller.dart';
 
@@ -59,18 +60,7 @@ class BrandMark extends StatelessWidget {
   final double size;
 
   @override
-  Widget build(BuildContext context) {
-    final c = context.ld;
-    return ExcludeSemantics(
-      child: Container(
-        width: size,
-        height: size,
-        alignment: Alignment.center,
-        decoration: ShapeDecoration(color: c.brand, shape: ContinuousRectangleBorder(borderRadius: BorderRadius.circular(size * 0.6))),
-        child: Text('₹', style: TextStyle(fontSize: size * 0.6, fontWeight: FontWeight.w600, color: c.onBrand, height: 1)),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => LogoMark(size: size);
 }
 
 /// Step 1: name.

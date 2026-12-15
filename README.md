@@ -62,7 +62,17 @@ Each feature later gets `data/`, `logic/` and `ui/` folders (see the build plan)
 - `features/split/logic/split_engine.dart`: pure Dart split maths (TRD "Split engine"). Equal split of what the hand-typed (locked) shares leave; leftover paise go to the user, or the first open friend. Actions: set total, type a share, tick/untick, unlock, Split equally, pick a saved group, Add someone; `checkForSave`.
 - Tests: all 12 TRD cases plus more PRD rules (`test/features/split_engine_test.dart`).
 - Groups tab (screen 6) and New / Edit group (screen 8): emoji or icon, unique name, members from contacts or by name (new friends are made on save), Delete group (bills stay). `features/groups/data/groups_repository.dart` with each group's net from its own bills and settlements.
-- Not yet: Group form, bill save, bill detail, group detail (a group tile opens Edit for now).
+- Group form (screen 5, `split/ui/group_form_screen.dart`): total, title, group (or none), date, Split between with ticks, typed shares with a lock, Split equally, Add someone, "You'll get from N friends", note. `split/data/bills_repository.dart` saves the bill and one entry per friend in one transaction (entry ids kept on edit), and loads it back. The bill's title is stored in bills.note ('' if none); the form's note goes on each share.
+- Swipe Edit on a bill share opens the whole bill; Delete removes that share, and the bill too when it was the last (Undo brings both back).
+- Not yet: bill detail, group detail (a group tile opens Edit for now).
+
+## Logo and icons
+
+The mark is "Rupaya chakra": a rupee inside two arrows with solid heads going round (money goes out and comes back), white and mint on brand green #0F5C45.
+- Android: `res/drawable/ic_launcher_foreground.xml` (adaptive), `ic_launcher_monochrome.xml` (themed icon), `splash_icon.xml`.
+- In the app: `shared/widgets/logo_mark.dart` (`LogoPainter`, `LogoMark`), used on the Welcome screen.
+- Splash: Android draws the mark (`splash_icon.xml`, always dark green) and the LenDen wordmark (`drawable[-night]-*/splash_branding.png`, 200 x 80 dp, 60 dp from the bottom); then `shared/widgets/splash_view.dart` shows the same picture while the database opens (at least 800 ms), fading into the app.
+- PNGs (legacy `mipmap-*/ic_launcher.png`, `design/icon/play_store_512.png`, the splash wordmark) are drawn by `flutter test tool/gen_icons_test.dart`.
 
 ## Design tokens
 

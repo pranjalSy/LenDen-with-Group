@@ -13,6 +13,7 @@ import '../../features/lock/ui/forgot_pin_screens.dart';
 import '../../features/lock/ui/lock_screen.dart';
 import '../../features/onboarding/ui/onboarding_screens.dart';
 import '../../features/settings/ui/settings_screen.dart';
+import '../../features/split/ui/group_form_screen.dart';
 import 'app_shell.dart';
 
 /// What the redirect needs to know, read fresh on every navigation.
@@ -86,7 +87,7 @@ GoRouter buildRouter({required RouteGuardState Function() state, required Listen
           final q = st.uri.queryParameters;
           final kind = EntryKind.values.asNameMap()[q['kind']] ?? EntryKind.gave;
           final Widget child = kind == EntryKind.split
-              ? const EntryFormScreen(kind: EntryKind.split)
+              ? GroupFormScreen(groupId: q['groupId'])
               : LendenFormScreen(
                   type: kind == EntryKind.took ? EntryType.took : EntryType.gave,
                   personId: q['personId'],
@@ -95,6 +96,14 @@ GoRouter buildRouter({required RouteGuardState Function() state, required Listen
                 );
           return MaterialPage<void>(fullscreenDialog: true, child: child);
         },
+      ),
+      GoRoute(
+        parentNavigatorKey: rootKey,
+        path: '/bills/:id/edit',
+        pageBuilder: (context, st) => MaterialPage<void>(
+          fullscreenDialog: true,
+          child: GroupFormScreen(billId: st.pathParameters['id']),
+        ),
       ),
       GoRoute(
         parentNavigatorKey: rootKey,

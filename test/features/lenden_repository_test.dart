@@ -166,7 +166,8 @@ void main() {
 
     final removed = await repo.deleteEntry(id);
     expect(await repo.entry(id), isNull);
-    await repo.restoreEntry(removed!);
+    expect(removed!.bill, isNull);
+    await repo.restoreEntry(removed);
     expect((await repo.entry(id))!.amountPaise, 12000);
   });
 }

@@ -9,9 +9,12 @@ import '../ui/settle_sheet.dart';
 import 'lenden_providers.dart';
 
 /// Edit from a swipe: opens the Lenden form on this entry; a settlement
-/// opens Settle up with its amount instead (PRD "Edit aur delete").
+/// opens Settle up with its amount, and a bill share opens the whole bill
+/// in the Group form (PRD "Edit aur delete").
 void editEntry(BuildContext context, EntryItem e) {
-  if (e.row.isSettlement) {
+  if (e.row.billId != null) {
+    context.push('/bills/${e.row.billId}/edit');
+  } else if (e.row.isSettlement) {
     showSettleSheet(context, personId: e.row.personId, editing: e);
   } else {
     context.push('/entry/${e.id}/edit');
