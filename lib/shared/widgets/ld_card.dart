@@ -39,6 +39,8 @@ class LdIconButton extends StatelessWidget {
       button: true,
       enabled: enabled,
       label: label,
+      // excludeSemantics drops the InkWell's tap, so give TalkBack its own.
+      onTap: onTap,
       excludeSemantics: true,
       child: Opacity(
         opacity: enabled ? 1 : 0.4,

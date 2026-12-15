@@ -34,6 +34,17 @@ tool/gen_tokens.py        # tokens.json -> lib/core/theme/ld_tokens.dart
 
 Each feature later gets `data/`, `logic/` and `ui/` folders (see the build plan).
 
+## App lock (Phase 2)
+
+- `bootstrap.dart` opens the encrypted DB and reads settings before the app
+  starts; "Reset app" closes and deletes everything and runs it again.
+- `core/security/`: PIN and security answer are Argon2id hashes (19 MiB,
+  2 iterations) with random salts in the Keystore; 5 wrong PINs wait 30 s,
+  5 wrong answers wait 5 min, and the counts survive a restart.
+- The router sends a first launch to onboarding and a locked app to `/lock`;
+  coming back after 60 s in the background locks again.
+- `tool/bench_argon2.dart` measures the hash time (target under 1 s).
+
 ## Design tokens
 
 `lib/core/theme/ld_tokens.dart` is generated. After changing

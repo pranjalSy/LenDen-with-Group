@@ -218,6 +218,8 @@ class _Tab extends StatelessWidget {
       selected: selected,
       button: true,
       label: item.label,
+      // excludeSemantics drops the child's tap, so give TalkBack its own.
+      onTap: onTap,
       excludeSemantics: true,
       child: GestureDetector(
         onTap: onTap,

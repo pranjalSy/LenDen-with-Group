@@ -44,10 +44,11 @@ class AmountText extends ConsumerWidget {
       MoneyDirection.neutral => c.text,
     };
     final base = style.copyWith(color: colorAmount ? dirColor : c.text);
-    final sign = !showSign || direction == MoneyDirection.neutral
+    final sign = !showSign || direction == MoneyDirection.neutral || money.isZero
         ? ''
         : (direction == MoneyDirection.get ? '+' : '−');
-    final label = '${direction == MoneyDirection.owe ? 'minus ' : ''}${f.format(money)}';
+    // Screen readers hear "minus" only when the − sign is actually shown.
+    final label = '${sign == '−' ? 'minus ' : ''}${f.format(money)}';
     return Semantics(
       label: label,
       excludeSemantics: true,

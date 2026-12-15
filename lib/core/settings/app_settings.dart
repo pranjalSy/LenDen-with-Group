@@ -1,12 +1,13 @@
+import 'package:drift/drift.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../db/database.dart';
+import '../db/db_providers.dart';
 import '../money/money_format.dart';
 
-/// User preferences that change how the whole app looks.
-///
-/// Kept in memory for now. Phase 2 stores them in the settings table
-/// (keys: theme, currency_code, number_format, user_name, ...).
+/// User preferences, stored as key/value rows in the settings table.
+/// Secrets (PIN, answer, DB key) are never here.
 @immutable
 class AppSettings {
   const AppSettings({
@@ -14,29 +15,110 @@ class AppSettings {
     this.currencyCode = 'INR',
     this.numberStyle = NumberStyle.indian,
     this.userName = '',
+    this.securityQuestion = '',
+    this.biometricEnabled = false,
+    this.onboardingDone = false,
   });
 
   final ThemeMode themeMode;
   final String currencyCode;
   final NumberStyle numberStyle;
   final String userName;
+  final String securityQuestion;
+  final bool biometricEnabled;
+  final bool onboardingDone;
 
-  AppSettings copyWith({ThemeMode? themeMode, String? currencyCode, NumberStyle? numberStyle, String? userName}) =>
+  // Keys from the TRD.
+  static const kTheme = 'theme';
+  static const kCurrency = 'currency_code';
+  static const kNumberFormat = 'number_format';
+  static const kUserName = 'user_name';
+  static const kQuestion = 'security_question';
+  static const kBiometric = 'biometric_enabled';
+  static const kOnboardingDone = 'onboarding_done';
+
+  factory AppSettings.fromMap(Map<String, String> m) => AppSettings(
+        themeMode: switch (m[kTheme]) {
+          'light' => ThemeMode.light,
+          'dark' => ThemeMode.dark,
+          _ => ThemeMode.system,
+        },
+        currencyCode: m[kCurrency] ?? 'INR',
+        numberStyle: m[kNumberFormat] == 'international' ? NumberStyle.international : NumberStyle.indian,
+        userName: m[kUserName] ?? '',
+        securityQuestion: m[kQuestion] ?? '',
+        biometricEnabled: m[kBiometric] == 'true',
+        onboardingDone: m[kOnboardingDone] == 'true',
+      );
+
+  Map<String, String> toMap() => <String, String>{
+        kTheme: themeMode.name,
+        kCurrency: currencyCode,
+        kNumberFormat: numberStyle.name,
+        kUserName: userName,
+        kQuestion: securityQuestion,
+        kBiometric: '$biometricEnabled',
+        kOnboardingDone: '$onboardingDone',
+      };
+
+  AppSettings copyWith({
+    ThemeMode? themeMode,
+    String? currencyCode,
+    NumberStyle? numberStyle,
+    String? userName,
+    String? securityQuestion,
+    bool? biometricEnabled,
+    bool? onboardingDone,
+  }) =>
       AppSettings(
         themeMode: themeMode ?? this.themeMode,
         currencyCode: currencyCode ?? this.currencyCode,
         numberStyle: numberStyle ?? this.numberStyle,
         userName: userName ?? this.userName,
+        securityQuestion: securityQuestion ?? this.securityQuestion,
+        biometricEnabled: biometricEnabled ?? this.biometricEnabled,
+        onboardingDone: onboardingDone ?? this.onboardingDone,
       );
 }
 
+/// Reads and writes the settings table.
+class SettingsRepository {
+  SettingsRepository(this.db);
+
+  final AppDatabase db;
+
+  Future<AppSettings> load() async {
+    final rows = await db.select(db.settings).get();
+    return AppSettings.fromMap(<String, String>{for (final r in rows) r.key: r.value});
+  }
+
+  Future<void> save(AppSettings s) => db.batch((b) {
+        for (final e in s.toMap().entries) {
+          b.insert(db.settings, SettingsCompanion.insert(key: e.key, value: e.value), mode: InsertMode.insertOrReplace);
+        }
+      });
+}
+
+/// The settings read at startup (main overrides it; tests too).
+final initialSettingsProvider = Provider<AppSettings>((ref) => const AppSettings());
+
+final settingsRepositoryProvider = Provider<SettingsRepository>(
+  (ref) => SettingsRepository(ref.watch(databaseProvider)),
+);
+
 class AppSettingsNotifier extends Notifier<AppSettings> {
   @override
-  AppSettings build() => const AppSettings();
+  AppSettings build() => ref.watch(initialSettingsProvider);
 
-  void setThemeMode(ThemeMode mode) => state = state.copyWith(themeMode: mode);
-  void setCurrency(String code) => state = state.copyWith(currencyCode: code);
-  void setNumberStyle(NumberStyle style) => state = state.copyWith(numberStyle: style);
+  /// Changes settings in memory at once and writes them to the database.
+  Future<void> update(AppSettings Function(AppSettings s) change) async {
+    state = change(state);
+    await ref.read(settingsRepositoryProvider).save(state);
+  }
+
+  Future<void> setThemeMode(ThemeMode mode) => update((s) => s.copyWith(themeMode: mode));
+  Future<void> setCurrency(String code) => update((s) => s.copyWith(currencyCode: code));
+  Future<void> setNumberStyle(NumberStyle style) => update((s) => s.copyWith(numberStyle: style));
 }
 
 final appSettingsProvider = NotifierProvider<AppSettingsNotifier, AppSettings>(AppSettingsNotifier.new);

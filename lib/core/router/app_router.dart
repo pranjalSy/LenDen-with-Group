@@ -5,41 +5,79 @@ import '../../features/contacts/ui/contacts_screen.dart';
 import '../../features/groups/ui/groups_screen.dart';
 import '../../features/home/ui/home_screen.dart';
 import '../../features/lenden/ui/entry_form_screen.dart';
+import '../../features/lock/ui/forgot_pin_screens.dart';
+import '../../features/lock/ui/lock_screen.dart';
+import '../../features/onboarding/ui/onboarding_screens.dart';
 import '../../features/settings/ui/settings_screen.dart';
 import 'app_shell.dart';
 
-final GlobalKey<NavigatorState> _rootKey = GlobalKey<NavigatorState>(debugLabel: 'root');
+/// What the redirect needs to know, read fresh on every navigation.
+class RouteGuardState {
+  const RouteGuardState({required this.onboardingDone, required this.locked, required this.pinResetAllowed});
 
-/// Routes. Phase 2 adds /onboarding/* and /lock with the global redirect
-/// (onboarding not done → /onboarding/welcome; locked → /lock).
-GoRouter buildRouter() => GoRouter(
-      navigatorKey: _rootKey,
-      initialLocation: '/home',
-      routes: <RouteBase>[
-        StatefulShellRoute.indexedStack(
-          builder: (context, state, shell) => AppShell(shell: shell),
-          branches: <StatefulShellBranch>[
-            StatefulShellBranch(routes: <RouteBase>[
-              GoRoute(path: '/home', builder: (context, state) => const HomeScreen()),
-            ]),
-            StatefulShellBranch(routes: <RouteBase>[
-              GoRoute(path: '/contacts', builder: (context, state) => const ContactsScreen()),
-            ]),
-            StatefulShellBranch(routes: <RouteBase>[
-              GoRoute(path: '/groups', builder: (context, state) => const GroupsScreen()),
-            ]),
-            StatefulShellBranch(routes: <RouteBase>[
-              GoRoute(path: '/settings', builder: (context, state) => const SettingsScreen()),
-            ]),
-          ],
-        ),
-        GoRoute(
-          parentNavigatorKey: _rootKey,
-          path: '/entry/new',
-          pageBuilder: (context, state) {
-            final kind = EntryKind.values.asNameMap()[state.uri.queryParameters['kind']] ?? EntryKind.gave;
-            return MaterialPage<void>(fullscreenDialog: true, child: EntryFormScreen(kind: kind));
-          },
-        ),
-      ],
-    );
+  final bool onboardingDone;
+  final bool locked;
+  final bool pinResetAllowed;
+}
+
+/// The global redirect (TRD "Routing"):
+/// onboarding not done → /onboarding/welcome; locked → /lock (Forgot PIN
+/// allowed); unlocked → never back on onboarding or lock screens.
+String? guard(RouteGuardState s, String path) {
+  final inOnboarding = path.startsWith('/onboarding');
+  final inLock = path.startsWith('/lock');
+  if (!s.onboardingDone) return inOnboarding ? null : '/onboarding/welcome';
+  if (s.locked) {
+    if (path == '/lock/forgot/new-pin' && !s.pinResetAllowed) return '/lock/forgot';
+    return inLock ? null : '/lock';
+  }
+  if (inOnboarding || inLock) return '/home';
+  return null;
+}
+
+GoRouter buildRouter({required RouteGuardState Function() state, required Listenable refresh}) {
+  final rootKey = GlobalKey<NavigatorState>(debugLabel: 'root');
+  return GoRouter(
+    navigatorKey: rootKey,
+    initialLocation: '/home',
+    refreshListenable: refresh,
+    redirect: (context, st) => guard(state(), st.uri.path),
+    routes: <RouteBase>[
+      GoRoute(path: '/onboarding/welcome', builder: (context, st) => const WelcomeScreen()),
+      GoRoute(path: '/onboarding/name', builder: (context, st) => const NameScreen()),
+      GoRoute(path: '/onboarding/pin', builder: (context, st) => const CreatePinScreen()),
+      GoRoute(path: '/onboarding/question', builder: (context, st) => const QuestionScreen()),
+      GoRoute(path: '/onboarding/biometric', builder: (context, st) => const BiometricScreen()),
+      GoRoute(path: '/lock', builder: (context, st) => const LockScreen()),
+      GoRoute(path: '/lock/forgot', builder: (context, st) => const ForgotPinScreen()),
+      GoRoute(path: '/lock/forgot/answer', builder: (context, st) => const ForgotAnswerScreen()),
+      GoRoute(path: '/lock/forgot/new-pin', builder: (context, st) => const ResetPinScreen()),
+      GoRoute(path: '/lock/forgot/reset', builder: (context, st) => const ResetAppScreen()),
+      StatefulShellRoute.indexedStack(
+        builder: (context, st, shell) => AppShell(shell: shell),
+        branches: <StatefulShellBranch>[
+          StatefulShellBranch(routes: <RouteBase>[
+            GoRoute(path: '/home', builder: (context, st) => const HomeScreen()),
+          ]),
+          StatefulShellBranch(routes: <RouteBase>[
+            GoRoute(path: '/contacts', builder: (context, st) => const ContactsScreen()),
+          ]),
+          StatefulShellBranch(routes: <RouteBase>[
+            GoRoute(path: '/groups', builder: (context, st) => const GroupsScreen()),
+          ]),
+          StatefulShellBranch(routes: <RouteBase>[
+            GoRoute(path: '/settings', builder: (context, st) => const SettingsScreen()),
+          ]),
+        ],
+      ),
+      GoRoute(
+        parentNavigatorKey: rootKey,
+        path: '/entry/new',
+        pageBuilder: (context, st) {
+          final kind = EntryKind.values.asNameMap()[st.uri.queryParameters['kind']] ?? EntryKind.gave;
+          return MaterialPage<void>(fullscreenDialog: true, child: EntryFormScreen(kind: kind));
+        },
+      ),
+    ],
+  );
+}

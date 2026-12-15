@@ -123,15 +123,19 @@ class _MenuItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.ld;
+    void tap() {
+      HapticFeedback.selectionClick();
+      onTap();
+    }
+
     return Semantics(
       button: true,
       label: label,
+      // excludeSemantics drops the child's tap, so give TalkBack its own.
+      onTap: tap,
       excludeSemantics: true,
       child: GestureDetector(
-        onTap: () {
-          HapticFeedback.selectionClick();
-          onTap();
-        },
+        onTap: tap,
         child: GlassSurface(
           solid: true,
           child: Padding(

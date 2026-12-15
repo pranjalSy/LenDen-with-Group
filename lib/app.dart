@@ -3,8 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'core/router/app_router.dart';
+import 'core/security/security_providers.dart';
 import 'core/settings/app_settings.dart';
 import 'core/theme/app_theme.dart';
+import 'features/lock/logic/lock_logic.dart';
 
 class LenDenApp extends ConsumerStatefulWidget {
   const LenDenApp({super.key});
@@ -14,11 +16,33 @@ class LenDenApp extends ConsumerStatefulWidget {
 }
 
 class _LenDenAppState extends ConsumerState<LenDenApp> {
-  late final GoRouter _router = buildRouter();
+  final ValueNotifier<int> _refresh = ValueNotifier<int>(0);
+  late final GoRouter _router;
+  late final AppLifecycleListener _life;
+
+  @override
+  void initState() {
+    super.initState();
+    void bump(Object? _, Object? _) => _refresh.value++;
+    ref.listenManual(appSettingsProvider.select((s) => s.onboardingDone), bump);
+    ref.listenManual(lockProvider, bump);
+    ref.listenManual(pinResetGateProvider, bump);
+    _router = buildRouter(
+      refresh: _refresh,
+      state: () => RouteGuardState(
+        onboardingDone: ref.read(appSettingsProvider).onboardingDone,
+        locked: ref.read(lockProvider),
+        pinResetAllowed: ref.read(pinResetGateProvider),
+      ),
+    );
+    _life = AppLifecycleListener(onStateChange: (s) => ref.read(lockProvider.notifier).onLifecycle(s));
+  }
 
   @override
   void dispose() {
+    _life.dispose();
     _router.dispose();
+    _refresh.dispose();
     super.dispose();
   }
 
