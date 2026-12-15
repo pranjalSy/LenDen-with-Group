@@ -253,7 +253,7 @@ class LendenRepository {
   /// set (or joining the friend with that name). Returns the entry id.
   Future<String> addEntry(EntryDraft d) {
     return db.transaction(() async {
-      final personId = d.personId ?? await _personFor(d.newName!, phone: d.newPhone);
+      final personId = d.personId ?? await personFor(d.newName!, phone: d.newPhone);
       final now = _clock().millisecondsSinceEpoch;
       final id = _newId();
       await db.into(db.entries).insert(EntriesCompanion.insert(
@@ -274,7 +274,7 @@ class LendenRepository {
   /// Changes an entry; the friend can change too (or be new).
   Future<void> updateEntry(String id, EntryDraft d) {
     return db.transaction(() async {
-      final personId = d.personId ?? await _personFor(d.newName!, phone: d.newPhone);
+      final personId = d.personId ?? await personFor(d.newName!, phone: d.newPhone);
       await (db.update(db.entries)..where((e) => e.id.equals(id))).write(EntriesCompanion(
         personId: Value(personId),
         type: Value(d.type.name),
@@ -289,7 +289,7 @@ class LendenRepository {
 
   /// The friend for a typed name or picked contact: the same number first,
   /// then the same name, else a new friend.
-  Future<String> _personFor(String name, {String? phone}) async {
+  Future<String> personFor(String name, {String? phone}) async {
     final byPhone = phone == null ? null : await personByPhone(phone);
     if (byPhone != null) return byPhone.id;
     final byName = await personByName(name);

@@ -61,7 +61,8 @@ Each feature later gets `data/`, `logic/` and `ui/` folders (see the build plan)
 
 - `features/split/logic/split_engine.dart`: pure Dart split maths (TRD "Split engine"). Equal split of what the hand-typed (locked) shares leave; leftover paise go to the user, or the first open friend. Actions: set total, type a share, tick/untick, unlock, Split equally, pick a saved group, Add someone; `checkForSave`.
 - Tests: all 12 TRD cases plus more PRD rules (`test/features/split_engine_test.dart`).
-- Not yet: Groups tab, group edit, Group form, bill save and bill detail.
+- Groups tab (screen 6) and New / Edit group (screen 8): emoji or icon, unique name, members from contacts or by name (new friends are made on save), Delete group (bills stay). `features/groups/data/groups_repository.dart` with each group's net from its own bills and settlements.
+- Not yet: Group form, bill save, bill detail, group detail (a group tile opens Edit for now).
 
 ## Design tokens
 

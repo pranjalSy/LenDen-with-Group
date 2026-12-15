@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../features/contacts/ui/contacts_screen.dart';
 import '../../features/contacts/ui/ledger_screen.dart';
+import '../../features/groups/ui/group_edit_screen.dart';
 import '../../features/groups/ui/groups_screen.dart';
 import '../../features/home/ui/home_screen.dart';
 import '../../features/lenden/data/lenden_repository.dart';
@@ -94,6 +95,19 @@ GoRouter buildRouter({required RouteGuardState Function() state, required Listen
                 );
           return MaterialPage<void>(fullscreenDialog: true, child: child);
         },
+      ),
+      GoRoute(
+        parentNavigatorKey: rootKey,
+        path: '/groups/new',
+        pageBuilder: (context, st) => const MaterialPage<void>(fullscreenDialog: true, child: GroupEditScreen()),
+      ),
+      GoRoute(
+        parentNavigatorKey: rootKey,
+        path: '/groups/:id/edit',
+        pageBuilder: (context, st) => MaterialPage<void>(
+          fullscreenDialog: true,
+          child: GroupEditScreen(groupId: st.pathParameters['id']),
+        ),
       ),
       GoRoute(
         parentNavigatorKey: rootKey,
