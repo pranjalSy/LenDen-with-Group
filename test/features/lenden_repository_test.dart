@@ -81,6 +81,50 @@ void main() {
     expect(await repo.isLikelyDoubleTap(draft(EntryType.gave, 500, personId: r, note: 'Dinner')), isFalse);
   });
 
+  test('settling: part, then full; the friend paying back is a took settlement', () async {
+    final r = await repo.addPerson('Rahul');
+    await repo.addEntry(draft(EntryType.gave, 1200, personId: r));
+    final id = await repo.settle(r, Money.units(500));
+    final row = (await repo.entry(id))!;
+    expect(row.type, 'took');
+    expect(row.isSettlement, isTrue);
+    expect(row.date, '2026-12-15');
+    expect((await repo.friend(r))!.balance, Money.units(700));
+    await repo.settle(r, Money.units(700));
+    expect((await repo.friend(r))!.balance, Money.zero);
+  });
+
+  test('when the user owes, paying back is a gave settlement', () async {
+    final p = await repo.addPerson('Priya');
+    await repo.addEntry(draft(EntryType.took, 350, personId: p));
+    final id = await repo.settle(p, Money.units(200));
+    expect((await repo.entry(id))!.type, 'gave');
+    expect((await repo.friend(p))!.balance, Money.units(-150));
+  });
+
+  test('a settlement must be more than 0 and at most what is owed', () async {
+    final r = await repo.addPerson('Rahul');
+    expect(
+      () => repo.settle(r, Money.units(10)),
+      throwsA(isA<SettleError>().having((e) => e.kind, 'kind', SettleErrorKind.nothingOwed)),
+    );
+    await repo.addEntry(draft(EntryType.gave, 100, personId: r));
+    expect(
+      () => repo.settle(r, Money.units(101)),
+      throwsA(isA<SettleError>().having((e) => e.owed, 'owed', Money.units(100))),
+    );
+    expect(() => repo.settle(r, Money.zero), throwsA(isA<SettleError>()));
+  });
+
+  test('editing a settlement is limited by what was owed before it', () async {
+    final r = await repo.addPerson('Rahul');
+    await repo.addEntry(draft(EntryType.gave, 1200, personId: r));
+    final id = await repo.settle(r, Money.units(500));
+    await repo.updateSettlement(id, Money.units(1200));
+    expect((await repo.friend(r))!.balance, Money.zero);
+    expect(() => repo.updateSettlement(id, Money.units(1201)), throwsA(isA<SettleError>()));
+  });
+
   test('edit changes the entry; delete returns it and restore puts it back', () async {
     final r = await repo.addPerson('Rahul');
     final id = await repo.addEntry(draft(EntryType.gave, 500, personId: r));

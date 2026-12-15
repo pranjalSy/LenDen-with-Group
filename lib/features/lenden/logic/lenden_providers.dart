@@ -36,9 +36,12 @@ final monthEntriesProvider = StreamProvider.family<List<EntryItem>, EntriesQuery
 });
 
 /// What a list of entries adds up to: "You gave ₹X · You took ₹Y".
+/// Settlements are paying back, not lending, so they don't count (as in
+/// screen 4, and like the day headers).
 ({Money gave, Money took}) sumEntries(List<EntryItem> items) {
   var gave = Money.zero, took = Money.zero;
   for (final e in items) {
+    if (e.row.isSettlement) continue;
     if (e.type == EntryType.gave) {
       gave += e.amount;
     } else {

@@ -5,10 +5,18 @@ import 'package:go_router/go_router.dart';
 import '../../../core/settings/app_settings.dart';
 import '../../../shared/widgets/swipe_actions.dart';
 import '../data/lenden_repository.dart';
+import '../ui/settle_sheet.dart';
 import 'lenden_providers.dart';
 
-/// Edit from a swipe: opens the Lenden form on this entry.
-void editEntry(BuildContext context, EntryItem e) => context.push('/entry/${e.id}/edit');
+/// Edit from a swipe: opens the Lenden form on this entry; a settlement
+/// opens Settle up with its amount instead (PRD "Edit aur delete").
+void editEntry(BuildContext context, EntryItem e) {
+  if (e.row.isSettlement) {
+    showSettleSheet(context, personId: e.row.personId, editing: e);
+  } else {
+    context.push('/entry/${e.id}/edit');
+  }
+}
 
 /// Delete from a swipe: deletes at once (no confirm), then offers Undo for
 /// 5 seconds, which puts the very same row back (TRD "Delete aur Undo").

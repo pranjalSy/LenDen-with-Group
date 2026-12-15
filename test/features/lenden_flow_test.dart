@@ -41,6 +41,7 @@ Future<void> addLent(WidgetTester t, {required String amount, required String na
 }
 
 void main() {
+  settleTests();
   testWidgets('the form checks amount and friend before saving', (t) async {
     final env = await openApp(t);
     await t.tap(find.bySemanticsLabel('Add'));
@@ -65,12 +66,12 @@ void main() {
 
     // Home: totals and the tile under Today.
     expect(find.text("Overall, you'll get"), findsOneWidget);
-    expect(find.text('You gave Rahul Sharma'), findsOneWidget);
+    expect(find.text('You gave Rahul'), findsOneWidget);
     expect(find.text('Dinner'), findsOneWidget);
     expect(find.text('Today'), findsOneWidget);
 
     // Tapping the tile opens Rahul's ledger.
-    await t.tap(find.text('You gave Rahul Sharma'));
+    await t.tap(find.text('You gave Rahul'));
     await settle(t);
     expect(find.text('Rahul owes you'), findsOneWidget);
     await t.tap(find.byIcon(Icons.arrow_back_rounded));
@@ -143,6 +144,100 @@ void main() {
     await settle(t);
     expect(find.text('You gave Amit'), findsNothing);
     await t.pump(const Duration(seconds: 6));
+    await env.done(t);
+  });
+}
+
+/// Seeds one friend and one entry, then opens their ledger from Contacts.
+Future<TestEnv> openLedger(WidgetTester t, {required String type, required int paise}) async {
+  const ts = 1765800000000;
+  final env = await openApp(t, seed: (db) async {
+    await db.into(db.persons).insert(PersonsCompanion.insert(id: 'r', name: 'Rahul Sharma', createdAt: ts, updatedAt: ts));
+    await db.into(db.entries).insert(EntriesCompanion.insert(
+        id: 'e1', personId: 'r', type: type, amountPaise: paise, date: '2026-12-10', createdAt: ts, updatedAt: ts));
+  });
+  await t.tap(find.bySemanticsLabel('Contacts'));
+  await settle(t);
+  await t.tap(find.text('Rahul Sharma'));
+  await settle(t);
+  return env;
+}
+
+void settleTests() {
+  testWidgets('settle part, then the rest with Settle full; Undo takes it back', (t) async {
+    final env = await openLedger(t, type: 'gave', paise: 120000);
+    expect(find.text('Rahul owes you'), findsOneWidget);
+    await t.tap(find.text('Settle up'));
+    await t.pumpAndSettle();
+    expect(find.text('Settle full ₹1,200'), findsOneWidget);
+    expect(find.text("Type what Rahul paid back, if it's only part of it"), findsOneWidget);
+
+    await t.enterText(find.byType(TextField).last, '1300');
+    await t.pump();
+    expect(find.text("That's more than Rahul owes (₹1,200)."), findsOneWidget);
+
+    await t.enterText(find.byType(TextField).last, '500');
+    await t.pump();
+    expect(find.text('Received from Rahul'), findsOneWidget);
+    expect(find.text('Rahul will still owe '), findsOneWidget);
+    await t.tap(find.text('Settle ₹500'));
+    await settle(t);
+    expect(find.text('Settled ₹500 with Rahul'), findsOneWidget);
+    expect(find.text('Rahul paid you back'), findsOneWidget);
+    expect(find.bySemanticsLabel('₹700'), findsWidgets);
+
+    await t.tap(find.text('Undo'));
+    await settle(t);
+    expect(find.text('Settlement undone'), findsOneWidget);
+    expect(find.text('Rahul paid you back'), findsNothing);
+
+    await t.tap(find.text('Settle up'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Settle full ₹1,200'));
+    await settle(t);
+    expect(find.text('All settled with Rahul'), findsOneWidget);
+    await t.pump(const Duration(seconds: 6));
+    await env.done(t);
+  });
+
+  testWidgets('when you owe, the sheet says Paid back', (t) async {
+    final env = await openLedger(t, type: 'took', paise: 35000);
+    expect(find.text('You owe Rahul'), findsOneWidget);
+    await t.tap(find.text('Settle up'));
+    await t.pumpAndSettle();
+    expect(find.text('Paid back ₹350 in full'), findsOneWidget);
+    await t.enterText(find.byType(TextField).last, '200');
+    await t.pump();
+    expect(find.text("You'll still owe "), findsOneWidget);
+    await t.tap(find.text('Paid back ₹200'));
+    await settle(t);
+    expect(find.text('Paid ₹200 to Rahul'), findsOneWidget);
+    expect(find.text('You paid Rahul back'), findsOneWidget);
+    await t.pump(const Duration(seconds: 6));
+    await env.done(t);
+  });
+
+  testWidgets('Edit on a settlement opens Settle up with its amount', (t) async {
+    final env = await openLedger(t, type: 'gave', paise: 120000);
+    await t.tap(find.text('Settle up'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField).last, '500');
+    await t.pump();
+    await t.tap(find.text('Settle ₹500'));
+    await settle(t);
+    await t.pump(const Duration(seconds: 6));
+
+    await t.drag(find.text('Rahul paid you back'), const Offset(-120, 0));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Edit'));
+    await t.pumpAndSettle();
+    expect(find.text('Edit settlement'), findsOneWidget);
+    expect(find.text('500'), findsOneWidget);
+    await t.enterText(find.byType(TextField).last, '1200');
+    await t.pump();
+    await t.tap(find.text('Save ₹1,200'));
+    await settle(t);
+    expect(find.text('All settled with Rahul'), findsOneWidget);
     await env.done(t);
   });
 }

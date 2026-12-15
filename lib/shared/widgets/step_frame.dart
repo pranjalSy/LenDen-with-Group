@@ -142,7 +142,7 @@ class PrimaryButton extends StatelessWidget {
             ? SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: c.onBrand))
             : Row(mainAxisSize: MainAxisSize.min, children: <Widget>[
                 if (icon != null) ...<Widget>[Icon(icon, size: 20), const SizedBox(width: Ld.space2)],
-                Text(label),
+                Flexible(child: Text(label, overflow: TextOverflow.ellipsis)),
               ]),
       ),
     );
@@ -151,11 +151,12 @@ class PrimaryButton extends StatelessWidget {
 
 /// The quiet grey button ("Not now", "Go back").
 class SecondaryButton extends StatelessWidget {
-  const SecondaryButton({super.key, required this.label, this.onPressed, this.danger = false});
+  const SecondaryButton({super.key, required this.label, this.onPressed, this.danger = false, this.icon});
 
   final String label;
   final VoidCallback? onPressed;
   final bool danger;
+  final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
@@ -169,7 +170,13 @@ class SecondaryButton extends StatelessWidget {
           backgroundColor: danger ? c.danger : c.surface3,
           foregroundColor: danger ? c.onBrand : c.text,
         ),
-        child: Text(label),
+        child: icon == null
+            ? Text(label)
+            : Row(mainAxisSize: MainAxisSize.min, children: <Widget>[
+                Icon(icon, size: 20),
+                const SizedBox(width: Ld.space2),
+                Flexible(child: Text(label, overflow: TextOverflow.ellipsis)),
+              ]),
       ),
     );
   }

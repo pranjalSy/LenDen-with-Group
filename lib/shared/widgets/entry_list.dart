@@ -187,11 +187,13 @@ class EntryTile extends ConsumerWidget {
   final EntryItem item;
   final VoidCallback? onTap;
 
+  /// "You gave Rahul": first names, as in the design (screens 2 and 4).
   static String headline(EntryItem e) {
+    final n = e.personName.split(' ').first;
     if (e.row.isSettlement) {
-      return e.type == EntryType.took ? '${e.personName} paid you back' : 'You paid ${e.personName} back';
+      return e.type == EntryType.took ? '$n paid you back' : 'You paid $n back';
     }
-    return e.type == EntryType.gave ? 'You gave ${e.personName}' : 'You took from ${e.personName}';
+    return e.type == EntryType.gave ? 'You gave $n' : 'You took from $n';
   }
 
   @override

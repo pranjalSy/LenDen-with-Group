@@ -71,6 +71,19 @@ class DuplicateNameError implements Exception {
   final String name;
 }
 
+/// Why a settlement can't be saved.
+class SettleError implements Exception {
+  const SettleError.noFriend() : kind = SettleErrorKind.noFriend, owed = null;
+  const SettleError.nothingOwed() : kind = SettleErrorKind.nothingOwed, owed = null;
+  const SettleError.notPositive() : kind = SettleErrorKind.notPositive, owed = null;
+  const SettleError.moreThanOwed(Money this.owed) : kind = SettleErrorKind.moreThanOwed;
+
+  final SettleErrorKind kind;
+  final Money? owed;
+}
+
+enum SettleErrorKind { noFriend, nothingOwed, notPositive, moreThanOwed }
+
 /// Friends and entries: everything the personal lenden screens read and write.
 class LendenRepository {
   LendenRepository(this.db, {DateTime Function()? clock, String Function()? newId})
@@ -127,6 +140,12 @@ class LendenRepository {
   Stream<Friend?> watchFriend(String id) {
     final q = _friendsQuery()..where(db.persons.id.equals(id));
     return q.watchSingleOrNull().map((r) => r == null ? null : _friend(r));
+  }
+
+  /// One friend with balance, read once (safe inside a transaction).
+  Future<Friend?> friend(String id) async {
+    final r = await (_friendsQuery()..where(db.persons.id.equals(id))).getSingleOrNull();
+    return r == null ? null : _friend(r);
   }
 
   /// Entries from [from] to [to] (inclusive days), newest first; only one
@@ -248,6 +267,52 @@ class LendenRepository {
       if (row != null) await (db.delete(db.entries)..where((e) => e.id.equals(id))).go();
       return row;
     });
+  }
+
+  /// Records a settlement: the friend paid the user back (when they owed),
+  /// or the user paid the friend back (when the user owed). [amount] must be
+  /// more than 0 and at most what is owed. Returns the entry id.
+  Future<String> settle(String personId, Money amount, {DateTime? date}) {
+    return db.transaction(() async {
+      final f = await friend(personId);
+      if (f == null) throw const SettleError.noFriend();
+      _checkSettle(amount, f.balance.abs());
+      final now = _clock();
+      final id = _newId();
+      await db.into(db.entries).insert(EntriesCompanion.insert(
+            id: id,
+            personId: personId,
+            // The friend paying back is money the user took, and the other way.
+            type: f.balance.isPositive ? EntryType.took.name : EntryType.gave.name,
+            amountPaise: amount.paise,
+            date: LdDates.toDb(date ?? now),
+            isSettlement: const Value(true),
+            createdAt: now.millisecondsSinceEpoch,
+            updatedAt: now.millisecondsSinceEpoch,
+          ));
+      return id;
+    });
+  }
+
+  /// Changes a settlement's amount. The limit is what was owed before it.
+  Future<void> updateSettlement(String id, Money amount) {
+    return db.transaction(() async {
+      final row = await entry(id);
+      if (row == null || !row.isSettlement) throw const SettleError.noFriend();
+      final f = await friend(row.personId);
+      final signed = row.type == EntryType.gave.name ? row.amountPaise : -row.amountPaise;
+      _checkSettle(amount, Money(f!.balance.paise - signed).abs());
+      await (db.update(db.entries)..where((e) => e.id.equals(id))).write(EntriesCompanion(
+        amountPaise: Value(amount.paise),
+        updatedAt: Value(_clock().millisecondsSinceEpoch),
+      ));
+    });
+  }
+
+  static void _checkSettle(Money amount, Money owed) {
+    if (owed.isZero) throw const SettleError.nothingOwed();
+    if (!amount.isPositive) throw const SettleError.notPositive();
+    if (amount > owed) throw SettleError.moreThanOwed(owed);
   }
 
   /// Puts a deleted entry back with the same id.

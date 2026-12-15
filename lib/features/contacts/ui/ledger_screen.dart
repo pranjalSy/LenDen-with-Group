@@ -13,6 +13,7 @@ import '../../../shared/widgets/step_frame.dart';
 import '../../lenden/data/lenden_repository.dart';
 import '../../lenden/logic/entry_actions.dart';
 import '../../lenden/logic/lenden_providers.dart';
+import '../../lenden/ui/settle_sheet.dart';
 
 /// A friend's ledger (screen 4): their all-time net, then every entry with
 /// them month by month.
@@ -27,6 +28,8 @@ class LedgerScreen extends ConsumerStatefulWidget {
 
 class _LedgerScreenState extends ConsumerState<LedgerScreen> {
   late DateTime _month = DateTime(ref.read(clockProvider)().year, ref.read(clockProvider)().month);
+
+  void _addEntry(String id) => context.push('/entry/new?kind=gave&personId=$id');
 
   @override
   Widget build(BuildContext context) {
@@ -89,14 +92,22 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
             const SizedBox(height: Ld.space1),
             AmountText(b.abs(), style: LdType.hero, smallSymbol: true, direction: dir, showSign: true),
             const SizedBox(height: Ld.space4),
-            SizedBox(
-              width: double.infinity,
-              child: PrimaryButton(
-                label: 'Add entry',
-                icon: Icons.add_rounded,
-                onPressed: () => context.push('/entry/new?kind=gave&personId=${friend.id}'),
-              ),
-            ),
+            if (b.isZero)
+              PrimaryButton(label: 'Add entry', icon: Icons.add_rounded, onPressed: () => _addEntry(friend.id))
+            else
+              Row(children: <Widget>[
+                Expanded(
+                  child: PrimaryButton(
+                    label: 'Settle up',
+                    icon: Icons.check_rounded,
+                    onPressed: () => showSettleSheet(context, personId: friend.id),
+                  ),
+                ),
+                const SizedBox(width: Ld.space3),
+                Expanded(
+                  child: SecondaryButton(label: 'Add entry', icon: Icons.add_rounded, onPressed: () => _addEntry(friend.id)),
+                ),
+              ]),
             const SizedBox(height: Ld.space6),
             MonthBar(month: _month, now: now, onChanged: (m) => setState(() => _month = m)),
             const SizedBox(height: Ld.space3),
