@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ld_bg">#F6F7F5</color>
+    <color name="ld_brand">#0F5C45</color>
+    <color name="ld_on_brand">#FFFFFF</color>
+    <!-- The launcher icon keeps the light brand green in dark mode too. -->
+    <color name="ld_launcher_bg">#0F5C45</color>
+</resources>
