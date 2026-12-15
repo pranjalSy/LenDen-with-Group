@@ -57,6 +57,12 @@ Each feature later gets `data/`, `logic/` and `ui/` folders (see the build plan)
 - Delete friend from the ledger's ⋯ menu: a dialog warns when money is still open and says how many entries go with them; entries, group places and bills left empty are deleted in one transaction. No Undo.
 - Settings: Week starts on Monday / Sunday (`week_start`), used by both calendars. Swiping the period bar and summary sideways changes the period.
 
+## Group split (Phase 5)
+
+- `features/split/logic/split_engine.dart`: pure Dart split maths (TRD "Split engine"). Equal split of what the hand-typed (locked) shares leave; leftover paise go to the user, or the first open friend. Actions: set total, type a share, tick/untick, unlock, Split equally, pick a saved group, Add someone; `checkForSave`.
+- Tests: all 12 TRD cases plus more PRD rules (`test/features/split_engine_test.dart`).
+- Not yet: Groups tab, group edit, Group form, bill save and bill detail.
+
 ## Design tokens
 
 `lib/core/theme/ld_tokens.dart` is generated. After changing
