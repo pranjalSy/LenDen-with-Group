@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 
+import '../../../core/period.dart';
 import '../../../core/security/security_providers.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/amount_text.dart';
@@ -13,6 +13,7 @@ import '../../../shared/widgets/step_frame.dart';
 import '../../lenden/data/lenden_repository.dart';
 import '../../lenden/logic/entry_actions.dart';
 import '../../lenden/logic/lenden_providers.dart';
+import '../../lenden/ui/period_sheet.dart';
 import '../../lenden/ui/settle_sheet.dart';
 
 /// A friend's ledger (screen 4): their all-time net, then every entry with
@@ -27,7 +28,7 @@ class LedgerScreen extends ConsumerStatefulWidget {
 }
 
 class _LedgerScreenState extends ConsumerState<LedgerScreen> {
-  late DateTime _month = DateTime(ref.read(clockProvider)().year, ref.read(clockProvider)().month);
+  late Period _period = Period.month(ref.read(clockProvider)());
 
   void _addEntry(String id) => context.push('/entry/new?kind=gave&personId=$id');
 
@@ -37,7 +38,7 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
     final friendAsync = ref.watch(friendProvider(widget.personId));
     final friend = friendAsync.value;
     final items =
-        ref.watch(monthEntriesProvider((month: _month, personId: widget.personId))).value ?? const <EntryItem>[];
+        ref.watch(periodEntriesProvider((period: _period, personId: widget.personId))).value ?? const <EntryItem>[];
     final now = ref.watch(clockProvider)();
 
     if (friend == null) {
@@ -109,13 +110,21 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
                 ),
               ]),
             const SizedBox(height: Ld.space6),
-            MonthBar(month: _month, now: now, onChanged: (m) => setState(() => _month = m)),
+            PeriodBar(
+              period: _period,
+              now: now,
+              onChanged: (p) => setState(() => _period = p),
+              onOpen: () async {
+                final p = await showPeriodSheet(context, current: _period, now: now, personId: friend.id);
+                if (p != null) setState(() => _period = p);
+              },
+            ),
             const SizedBox(height: Ld.space3),
-            MonthSummary(items: items),
+            MonthSummary(items: items, label: _period.summaryLabel(now)),
             if (items.isEmpty)
               EmptyState(
                 icon: Icons.receipt_long_rounded,
-                title: 'Nothing with $first in ${DateFormat('MMMM').format(_month)}',
+                title: 'Nothing with $first ${_period.inWords()}',
                 message: 'Entries you add with $first show up here.',
               )
             else

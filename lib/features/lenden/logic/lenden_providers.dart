@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/db/db_providers.dart';
 import '../../../core/money/money.dart';
+import '../../../core/period.dart';
 import '../../../core/security/security_providers.dart';
 import '../data/lenden_repository.dart';
 
@@ -26,13 +27,22 @@ final friendProvider = StreamProvider.family<Friend?, String>(
   (ref, id) => ref.watch(lendenRepositoryProvider).watchFriend(id),
 );
 
-/// Which entries a list shows: one month, everyone or one friend.
-typedef EntriesQuery = ({DateTime month, String? personId});
+/// Which entries a list shows: a period, everyone or one friend.
+typedef EntriesQuery = ({Period period, String? personId});
 
-final monthEntriesProvider = StreamProvider.family<List<EntryItem>, EntriesQuery>((ref, q) {
-  final from = DateTime(q.month.year, q.month.month);
-  final to = DateTime(q.month.year, q.month.month + 1, 0);
-  return ref.watch(lendenRepositoryProvider).watchEntries(from: from, to: to, personId: q.personId);
+final periodEntriesProvider = StreamProvider.family<List<EntryItem>, EntriesQuery>((ref, q) {
+  return ref
+      .watch(lendenRepositoryProvider)
+      .watchEntries(from: q.period.from, to: q.period.to, personId: q.personId);
+});
+
+/// Days with entries in a year ('YYYY-MM-DD'), for the calendar's dots.
+final entryDatesProvider = StreamProvider.family<Set<String>, ({int year, String? personId})>((ref, q) {
+  return ref.watch(lendenRepositoryProvider).watchEntryDates(
+        from: DateTime(q.year),
+        to: DateTime(q.year, 12, 31),
+        personId: q.personId,
+      );
 });
 
 /// What a list of entries adds up to: "You gave ₹X · You took ₹Y".

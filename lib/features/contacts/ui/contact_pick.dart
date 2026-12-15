@@ -62,6 +62,7 @@ Future<void> startWithContact(BuildContext context, WidgetRef ref, PhoneContact 
 Future<String?> _pickNumber(BuildContext context, PhoneContact c) {
   return showModalBottomSheet<String>(
     context: context,
+    useRootNavigator: true,
     useSafeArea: true,
     backgroundColor: context.ld.surface,
     shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(Ld.radiusSheet))),

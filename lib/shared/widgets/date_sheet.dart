@@ -11,6 +11,7 @@ import 'step_frame.dart';
 Future<DateTime?> showDateSheet(BuildContext context, {required DateTime initial, DateTime? now}) {
   return showModalBottomSheet<DateTime>(
     context: context,
+    useRootNavigator: true,
     isScrollControlled: true,
     useSafeArea: true,
     backgroundColor: context.ld.surface,

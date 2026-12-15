@@ -185,6 +185,15 @@ class LendenRepository {
         );
   }
 
+  /// The days that have entries, for the calendar's dots.
+  Stream<Set<String>> watchEntryDates({required DateTime from, required DateTime to, String? personId}) {
+    final q = db.selectOnly(db.entries, distinct: true)
+      ..addColumns(<Expression<Object>>[db.entries.date])
+      ..where(db.entries.date.isBetweenValues(LdDates.toDb(from), LdDates.toDb(to)));
+    if (personId != null) q.where(db.entries.personId.equals(personId));
+    return q.watch().map((rows) => <String>{for (final r in rows) r.read(db.entries.date)!});
+  }
+
   Future<EntryRow?> entry(String id) =>
       (db.select(db.entries)..where((e) => e.id.equals(id))).getSingleOrNull();
 

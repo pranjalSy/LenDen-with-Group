@@ -26,6 +26,7 @@ Future<void> showSettleSheet(
 }) async {
   final done = await showModalBottomSheet<_Settled>(
     context: context,
+    useRootNavigator: true,
     isScrollControlled: true,
     useSafeArea: true,
     backgroundColor: context.ld.surface,

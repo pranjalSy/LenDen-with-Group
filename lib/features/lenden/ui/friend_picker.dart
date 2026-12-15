@@ -31,6 +31,7 @@ class PickedFriend {
 Future<PickedFriend?> showFriendPicker(BuildContext context, {required String title}) {
   return showModalBottomSheet<PickedFriend>(
     context: context,
+    useRootNavigator: true,
     isScrollControlled: true,
     useSafeArea: true,
     backgroundColor: context.ld.surface,

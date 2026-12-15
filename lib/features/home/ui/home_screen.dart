@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 
-import '../../../core/dates.dart';
+import '../../../core/period.dart';
 import '../../../core/db/db_providers.dart';
 import '../../../core/security/security_providers.dart';
 
@@ -15,6 +14,7 @@ import '../../../shared/widgets/entry_list.dart';
 import '../../lenden/data/lenden_repository.dart';
 import '../../lenden/logic/entry_actions.dart';
 import '../../lenden/logic/lenden_providers.dart';
+import '../../lenden/ui/period_sheet.dart';
 import '../../../shared/widgets/ld_card.dart';
 import '../../../shared/widgets/screen_scaffold.dart';
 
@@ -29,14 +29,15 @@ class HomeScreen extends ConsumerStatefulWidget {
 }
 
 class _HomeScreenState extends ConsumerState<HomeScreen> {
-  late DateTime _month = LdDates.month(ref.read(clockProvider)());
+  late Period _period = Period.month(ref.read(clockProvider)());
 
   @override
   Widget build(BuildContext context) {
     final c = context.ld;
     final t = ref.watch(homeTotalsProvider).value ??
         (get: Money.zero, owe: Money.zero, getFrom: 0, oweTo: 0);
-    final items = ref.watch(monthEntriesProvider((month: _month, personId: null))).value ?? const <EntryItem>[];
+    final items = ref.watch(periodEntriesProvider((period: _period, personId: null))).value ?? const <EntryItem>[];
+    final now = ref.watch(clockProvider)();
     final overall = t.get - t.owe;
     final dir = overall.isPositive
         ? MoneyDirection.get
@@ -59,19 +60,27 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         const SizedBox(height: Ld.space5),
         _SplitCard(totals: t),
         const SizedBox(height: Ld.space6),
-        MonthBar(month: _month, now: ref.watch(clockProvider)(), onChanged: (m) => setState(() => _month = m)),
+        PeriodBar(
+          period: _period,
+          now: now,
+          onChanged: (p) => setState(() => _period = p),
+          onOpen: () async {
+            final p = await showPeriodSheet(context, current: _period, now: now);
+            if (p != null) setState(() => _period = p);
+          },
+        ),
         const SizedBox(height: Ld.space3),
-        MonthSummary(items: items),
+        MonthSummary(items: items, label: _period.summaryLabel(now)),
         if (items.isEmpty)
           EmptyState(
             icon: Icons.receipt_long_rounded,
-            title: 'No entries in ${DateFormat('MMMM').format(_month)}',
+            title: 'No entries ${_period.inWords()}',
             message: 'Tap + to add money you gave or took.',
           )
         else
           EntryDayList(
             items: items,
-            now: ref.watch(clockProvider)(),
+            now: now,
             onTap: (e) => context.push('/contacts/${e.row.personId}'),
             onEdit: (e) => editEntry(context, e),
             onDelete: (e) => deleteEntryWithUndo(context, ref, e, onHome: true),
@@ -101,10 +110,17 @@ class _SplitCard extends StatelessWidget {
                 Row(children: <Widget>[
                   Icon(icon, size: 14, color: color),
                   const SizedBox(width: 4),
-                  Text(label, style: LdType.micro.copyWith(color: color)),
+                  Flexible(
+                    child: Text(label,
+                        maxLines: 1, overflow: TextOverflow.ellipsis, style: LdType.micro.copyWith(color: color)),
+                  ),
                 ]),
                 const SizedBox(height: Ld.space2),
-                AmountText(amount, style: LdType.figure, smallSymbol: true),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: AmountText(amount, style: LdType.figure, smallSymbol: true),
+                ),
                 const SizedBox(height: 2),
                 Text(sub, style: LdType.caption.copyWith(color: c.textSecondary)),
               ],

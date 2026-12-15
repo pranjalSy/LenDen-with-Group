@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../../core/dates.dart';
 import '../../core/money/money.dart';
+import '../../core/period.dart';
 import '../../core/settings/app_settings.dart';
 import '../../core/theme/app_theme.dart';
 import '../../features/lenden/data/lenden_repository.dart';
@@ -45,38 +45,69 @@ class Avatar extends StatelessWidget {
   }
 }
 
-/// "December 2026" pill with previous / next month arrows. Next is off on
-/// the current month, since entries can't be in the future.
-class MonthBar extends StatelessWidget {
-  const MonthBar({super.key, required this.month, required this.onChanged, this.now});
+/// The period pill ("December 2026") with previous / next arrows. Tapping
+/// the pill opens the calendar; next is off once it would reach the future.
+class PeriodBar extends StatelessWidget {
+  const PeriodBar({super.key, required this.period, required this.now, required this.onChanged, required this.onOpen});
 
-  final DateTime month;
-  final ValueChanged<DateTime> onChanged;
-  final DateTime? now;
+  final Period period;
+  final DateTime now;
+  final ValueChanged<Period> onChanged;
+  final VoidCallback onOpen;
 
   @override
   Widget build(BuildContext context) {
     final c = context.ld;
-    final today = now ?? DateTime.now();
-    final isCurrent = month.year == today.year && month.month == today.month;
     return Row(
       children: <Widget>[
-        Container(
-          padding: const EdgeInsets.fromLTRB(Ld.space4, Ld.space2, Ld.space4, Ld.space2),
-          decoration: ShapeDecoration(color: c.surface3, shape: const StadiumBorder()),
-          child: Text(DateFormat('MMMM y').format(month), style: LdType.headline.copyWith(color: c.text)),
+        Expanded(
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: Semantics(
+              button: true,
+              label: '${period.label()}, change period',
+              onTap: onOpen,
+              excludeSemantics: true,
+              child: Material(
+                color: c.surface3,
+                shape: const StadiumBorder(),
+                child: InkWell(
+                  customBorder: const StadiumBorder(),
+                  onTap: onOpen,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(Ld.space4, Ld.space2, Ld.space3, Ld.space2),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        Flexible(
+                          child: Text(
+                            period.label(),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: LdType.headline.copyWith(color: c.text),
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        Icon(Icons.expand_more_rounded, size: 22, color: c.textSecondary),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
         ),
-        const Spacer(),
+        const SizedBox(width: Ld.space2),
         LdIconButton(
           icon: Icons.chevron_left_rounded,
-          label: 'Previous month',
-          onTap: () => onChanged(DateTime(month.year, month.month - 1)),
+          label: 'Previous period',
+          onTap: () => onChanged(period.shift(-1)),
         ),
         const SizedBox(width: Ld.space2),
         LdIconButton(
           icon: Icons.chevron_right_rounded,
-          label: 'Next month',
-          onTap: isCurrent ? null : () => onChanged(DateTime(month.year, month.month + 1)),
+          label: 'Next period',
+          onTap: period.canNext(now) ? () => onChanged(period.shift(1)) : null,
         ),
       ],
     );
@@ -85,23 +116,38 @@ class MonthBar extends StatelessWidget {
 
 /// "This month · You gave ₹X · You took ₹Y".
 class MonthSummary extends StatelessWidget {
-  const MonthSummary({super.key, required this.items});
+  const MonthSummary({super.key, required this.items, this.label = 'This month'});
 
   final List<EntryItem> items;
+  final String label;
 
   @override
   Widget build(BuildContext context) {
     final c = context.ld;
     final s = sumEntries(items);
-    return Row(
+    Widget part(String word, Color color, Money m, MoneyDirection d) => Row(
+      mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        Text('This month', style: LdType.caption.copyWith(color: c.textSecondary)),
-        const Spacer(),
-        Text('You gave ', style: LdType.caption.copyWith(color: c.get)),
-        AmountText(s.gave, style: LdType.caption, direction: MoneyDirection.get, colorAmount: true),
-        const SizedBox(width: Ld.space3),
-        Text('You took ', style: LdType.caption.copyWith(color: c.owe)),
-        AmountText(s.took, style: LdType.caption, direction: MoneyDirection.owe, colorAmount: true),
+        Text(word, style: LdType.caption.copyWith(color: color)),
+        AmountText(m, style: LdType.caption, direction: d, colorAmount: true),
+      ],
+    );
+    // Wraps to a second line when amounts or the font size get big.
+    return Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: Ld.space3,
+      runSpacing: Ld.space1,
+      children: <Widget>[
+        Text(label, style: LdType.caption.copyWith(color: c.textSecondary)),
+        Wrap(
+          spacing: Ld.space3,
+          runSpacing: Ld.space1,
+          children: <Widget>[
+            part('You gave ', c.get, s.gave, MoneyDirection.get),
+            part('You took ', c.owe, s.took, MoneyDirection.owe),
+          ],
+        ),
       ],
     );
   }
@@ -162,20 +208,28 @@ class _DayHeader extends StatelessWidget {
     final net = normal.fold(Money.zero, (sum, e) => sum + e.signed);
     return Padding(
       padding: const EdgeInsets.fromLTRB(Ld.space1, Ld.space4, Ld.space1, Ld.space2),
-      child: Row(children: <Widget>[
-        Semantics(container: true, header: true, child: Text(label, style: LdType.label.copyWith(color: c.textSecondary))),
-        const Spacer(),
-        if (normal.isEmpty)
-          Text('Settled', style: LdType.caption.copyWith(color: c.textSecondary))
-        else
-          AmountText(
-            net.abs(),
-            style: LdType.caption,
-            direction: net.isNegative ? MoneyDirection.owe : (net.isZero ? MoneyDirection.neutral : MoneyDirection.get),
-            showSign: true,
-            colorAmount: true,
+      child: Row(
+        children: <Widget>[
+          Semantics(
+            container: true,
+            header: true,
+            child: Text(label, style: LdType.label.copyWith(color: c.textSecondary)),
           ),
-      ]),
+          const Spacer(),
+          if (normal.isEmpty)
+            Text('Settled', style: LdType.caption.copyWith(color: c.textSecondary))
+          else
+            AmountText(
+              net.abs(),
+              style: LdType.caption,
+              direction: net.isNegative
+                  ? MoneyDirection.owe
+                  : (net.isZero ? MoneyDirection.neutral : MoneyDirection.get),
+              showSign: true,
+              colorAmount: true,
+            ),
+        ],
+      ),
     );
   }
 }
@@ -236,42 +290,55 @@ class EntryTile extends ConsumerWidget {
             constraints: const BoxConstraints(minHeight: Ld.sizeRow),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: Ld.space4, vertical: Ld.space3),
-              child: Row(children: <Widget>[
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(color: color.withValues(alpha: 0.12), shape: BoxShape.circle),
-                  child: Icon(
-                    settle
-                        ? Icons.check_rounded
-                        : (e.type == EntryType.gave ? Icons.south_west_rounded : Icons.north_east_rounded),
-                    size: 20,
-                    color: color,
+              child: Row(
+                children: <Widget>[
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(color: color.withValues(alpha: 0.12), shape: BoxShape.circle),
+                    child: Icon(
+                      settle
+                          ? Icons.check_rounded
+                          : (e.type == EntryType.gave ? Icons.south_west_rounded : Icons.north_east_rounded),
+                      size: 20,
+                      color: color,
+                    ),
                   ),
-                ),
-                const SizedBox(width: Ld.space3),
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: <Widget>[
-                    Text(headline(e),
-                        maxLines: 1, overflow: TextOverflow.ellipsis, style: LdType.rowTitle.copyWith(color: c.text)),
-                    if (sub != null || tag != null)
-                      Row(children: <Widget>[
-                        if (sub != null)
-                          Flexible(
-                            child: Text(sub,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: LdType.caption.copyWith(color: c.textSecondary)),
+                  const SizedBox(width: Ld.space3),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(
+                          headline(e),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: LdType.rowTitle.copyWith(color: c.text),
+                        ),
+                        if (sub != null || tag != null)
+                          Row(
+                            children: <Widget>[
+                              if (sub != null)
+                                Flexible(
+                                  child: Text(
+                                    sub,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: LdType.caption.copyWith(color: c.textSecondary),
+                                  ),
+                                ),
+                              if (sub != null && tag != null)
+                                Text(' · ', style: LdType.caption.copyWith(color: c.textSecondary)),
+                              if (tag != null) _Tag(tag),
+                            ],
                           ),
-                        if (sub != null && tag != null)
-                          Text(' · ', style: LdType.caption.copyWith(color: c.textSecondary)),
-                        if (tag != null) _Tag(tag),
-                      ]),
-                  ]),
-                ),
-                const SizedBox(width: Ld.space3),
-                AmountText(e.amount, style: LdType.amount, direction: dir, showSign: !settle, colorAmount: true),
-              ]),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: Ld.space3),
+                  AmountText(e.amount, style: LdType.amount, direction: dir, showSign: !settle, colorAmount: true),
+                ],
+              ),
             ),
           ),
         ),

@@ -53,7 +53,8 @@ Each feature later gets `data/`, `logic/` and `ui/` folders (see the build plan)
 - Contacts tab: search, Recent (5), friends A to Z, Add by name.
 - Settle up sheet on the ledger: part or full, "You owe" side, Undo; Edit on a settlement reopens it.
 - Phone contacts (READ_CONTACTS, read only, kept in memory): a card asks for access (or opens app settings), then All contacts A to Z with friends matched by the last 10 digits; tapping a contact starts their first entry (number choice, rename if the name is taken). The friend picker lists contacts too.
-- Not yet: the period calendar, delete friend.
+- Period calendar (`core/period.dart`, `lenden/ui/period_sheet.dart`): tap the pill on Home or a ledger; Month mode (year + 12 months), Custom range (first day, last day), chips This month / Last month / Last 3 months / This year, dots on days and months with entries, no future. Arrows move by the period's size.
+- Not yet: delete friend, week start setting (weeks start on Monday for now), swiping the month bar.
 
 ## Design tokens
 
