@@ -183,7 +183,8 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
                 ),
               ]),
             const SizedBox(height: Ld.space6),
-            PeriodBar(
+            PeriodHeader(
+              items: items,
               period: _period,
               now: now,
               onChanged: (p) => setState(() => _period = p),
@@ -192,8 +193,6 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
                 if (p != null) setState(() => _period = p);
               },
             ),
-            const SizedBox(height: Ld.space3),
-            MonthSummary(items: items, label: _period.summaryLabel(now)),
             if (items.isEmpty)
               EmptyState(
                 icon: Icons.receipt_long_rounded,

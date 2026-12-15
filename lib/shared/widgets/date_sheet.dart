@@ -8,7 +8,12 @@ import 'step_frame.dart';
 
 /// Opens the date sheet (screens 13 and 13b) and returns the picked day,
 /// or null if closed. Days after [now] can't be picked.
-Future<DateTime?> showDateSheet(BuildContext context, {required DateTime initial, DateTime? now}) {
+Future<DateTime?> showDateSheet(
+  BuildContext context, {
+  required DateTime initial,
+  DateTime? now,
+  bool mondayFirst = true,
+}) {
   return showModalBottomSheet<DateTime>(
     context: context,
     useRootNavigator: true,
@@ -16,15 +21,16 @@ Future<DateTime?> showDateSheet(BuildContext context, {required DateTime initial
     useSafeArea: true,
     backgroundColor: context.ld.surface,
     shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(Ld.radiusSheet))),
-    builder: (context) => DateSheet(initial: initial, now: now ?? DateTime.now()),
+    builder: (context) => DateSheet(initial: initial, now: now ?? DateTime.now(), mondayFirst: mondayFirst),
   );
 }
 
 class DateSheet extends StatefulWidget {
-  const DateSheet({super.key, required this.initial, required this.now});
+  const DateSheet({super.key, required this.initial, required this.now, this.mondayFirst = true});
 
   final DateTime initial;
   final DateTime now;
+  final bool mondayFirst;
 
   @override
   State<DateSheet> createState() => _DateSheetState();
@@ -133,12 +139,10 @@ class _DateSheetState extends State<DateSheet> {
       });
 
   Widget _dayGrid(LdColors c) {
-    // Weeks start on Monday.
-    final first = DateTime(_month.year, _month.month);
-    final lead = first.weekday - 1;
+    final lead = LdDates.leadBlanks(_month, mondayFirst: widget.mondayFirst);
     final days = DateTime(_month.year, _month.month + 1, 0).day;
     final cells = <Widget>[
-      for (final w in <String>['M', 'T', 'W', 'T', 'F', 'S', 'S'])
+      for (final w in LdDates.weekLetters(mondayFirst: widget.mondayFirst))
         Center(child: Text(w, style: LdType.micro.copyWith(color: c.textTertiary))),
       for (var i = 0; i < lead; i++) const SizedBox.shrink(),
       for (var d = 1; d <= days; d++) _day(c, DateTime(_month.year, _month.month, d)),

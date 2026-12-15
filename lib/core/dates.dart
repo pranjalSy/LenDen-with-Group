@@ -34,6 +34,16 @@ abstract final class LdDates {
     return d.year == now.year ? DateFormat('d MMM').format(d) : DateFormat('d MMM y').format(d);
   }
 
+  /// Weekday letters for a calendar's top row.
+  static List<String> weekLetters({required bool mondayFirst}) =>
+      mondayFirst ? const <String>['M', 'T', 'W', 'T', 'F', 'S', 'S'] : const <String>['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+
+  /// Empty cells before day 1 of [month] in a calendar grid.
+  static int leadBlanks(DateTime month, {required bool mondayFirst}) {
+    final wd = DateTime(month.year, month.month).weekday; // 1 = Monday … 7 = Sunday
+    return mondayFirst ? wd - 1 : wd % 7;
+  }
+
   /// "15 Dec 2026".
   static String full(DateTime d) => DateFormat('d MMM y').format(d);
 }

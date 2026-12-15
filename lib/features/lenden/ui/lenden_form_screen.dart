@@ -131,7 +131,12 @@ class _LendenFormScreenState extends ConsumerState<LendenFormScreen> {
 
   Future<void> _pickDate() async {
     FocusManager.instance.primaryFocus?.unfocus();
-    final d = await showDateSheet(context, initial: _date, now: ref.read(clockProvider)());
+    final d = await showDateSheet(
+      context,
+      initial: _date,
+      now: ref.read(clockProvider)(),
+      mondayFirst: ref.read(appSettingsProvider).weekStartsMonday,
+    );
     if (d != null && mounted) setState(() => _date = d);
   }
 

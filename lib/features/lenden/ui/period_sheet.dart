@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import '../../../core/dates.dart';
 import '../../../core/period.dart';
+import '../../../core/settings/app_settings.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/ld_card.dart';
 import '../../../shared/widgets/step_frame.dart';
@@ -166,7 +167,8 @@ class _PeriodSheetState extends ConsumerState<PeriodSheet> {
 
   List<Widget> _rangePicker(LdColors c) {
     final dates = _dates(_shown.year);
-    final lead = DateTime(_shown.year, _shown.month).weekday - 1; // Weeks start on Monday.
+    final mondayFirst = ref.watch(appSettingsProvider).weekStartsMonday;
+    final lead = LdDates.leadBlanks(_shown, mondayFirst: mondayFirst);
     final count = DateTime(_shown.year, _shown.month + 1, 0).day;
     final canNext = DateTime(_shown.year, _shown.month + 1).isBefore(DateTime(_today.year, _today.month + 1));
     return <Widget>[
@@ -184,7 +186,7 @@ class _PeriodSheetState extends ConsumerState<PeriodSheet> {
         physics: const NeverScrollableScrollPhysics(),
         childAspectRatio: 1,
         children: <Widget>[
-          for (final w in <String>['M', 'T', 'W', 'T', 'F', 'S', 'S'])
+          for (final w in LdDates.weekLetters(mondayFirst: mondayFirst))
             Center(child: Text(w, style: LdType.micro.copyWith(color: c.textTertiary))),
           for (var i = 0; i < lead; i++) const SizedBox.shrink(),
           for (var d = 1; d <= count; d++)

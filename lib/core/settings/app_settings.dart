@@ -18,6 +18,7 @@ class AppSettings {
     this.securityQuestion = '',
     this.biometricEnabled = false,
     this.onboardingDone = false,
+    this.weekStartsMonday = true,
   });
 
   final ThemeMode themeMode;
@@ -28,6 +29,9 @@ class AppSettings {
   final bool biometricEnabled;
   final bool onboardingDone;
 
+  /// Calendars start the week on Monday (default) or Sunday (PRD Feature 6).
+  final bool weekStartsMonday;
+
   // Keys from the TRD.
   static const kTheme = 'theme';
   static const kCurrency = 'currency_code';
@@ -36,6 +40,7 @@ class AppSettings {
   static const kQuestion = 'security_question';
   static const kBiometric = 'biometric_enabled';
   static const kOnboardingDone = 'onboarding_done';
+  static const kWeekStart = 'week_start';
 
   factory AppSettings.fromMap(Map<String, String> m) => AppSettings(
         themeMode: switch (m[kTheme]) {
@@ -49,6 +54,7 @@ class AppSettings {
         securityQuestion: m[kQuestion] ?? '',
         biometricEnabled: m[kBiometric] == 'true',
         onboardingDone: m[kOnboardingDone] == 'true',
+        weekStartsMonday: m[kWeekStart] != 'sunday',
       );
 
   Map<String, String> toMap() => <String, String>{
@@ -59,6 +65,7 @@ class AppSettings {
         kQuestion: securityQuestion,
         kBiometric: '$biometricEnabled',
         kOnboardingDone: '$onboardingDone',
+        kWeekStart: weekStartsMonday ? 'monday' : 'sunday',
       };
 
   AppSettings copyWith({
@@ -69,6 +76,7 @@ class AppSettings {
     String? securityQuestion,
     bool? biometricEnabled,
     bool? onboardingDone,
+    bool? weekStartsMonday,
   }) =>
       AppSettings(
         themeMode: themeMode ?? this.themeMode,
@@ -78,6 +86,7 @@ class AppSettings {
         securityQuestion: securityQuestion ?? this.securityQuestion,
         biometricEnabled: biometricEnabled ?? this.biometricEnabled,
         onboardingDone: onboardingDone ?? this.onboardingDone,
+        weekStartsMonday: weekStartsMonday ?? this.weekStartsMonday,
       );
 }
 
@@ -119,6 +128,7 @@ class AppSettingsNotifier extends Notifier<AppSettings> {
   Future<void> setThemeMode(ThemeMode mode) => update((s) => s.copyWith(themeMode: mode));
   Future<void> setCurrency(String code) => update((s) => s.copyWith(currencyCode: code));
   Future<void> setNumberStyle(NumberStyle style) => update((s) => s.copyWith(numberStyle: style));
+  Future<void> setWeekStartsMonday(bool monday) => update((s) => s.copyWith(weekStartsMonday: monday));
 }
 
 final appSettingsProvider = NotifierProvider<AppSettingsNotifier, AppSettings>(AppSettingsNotifier.new);

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/dates.dart';
@@ -110,6 +111,49 @@ class PeriodBar extends StatelessWidget {
           onTap: period.canNext(now) ? () => onChanged(period.shift(1)) : null,
         ),
       ],
+    );
+  }
+}
+
+/// The period bar and its summary, as one area you can swipe sideways to
+/// change the period (PRD Feature 6). Entry tiles below keep their own swipe.
+class PeriodHeader extends StatelessWidget {
+  const PeriodHeader({
+    super.key,
+    required this.period,
+    required this.now,
+    required this.items,
+    required this.onChanged,
+    required this.onOpen,
+  });
+
+  final Period period;
+  final DateTime now;
+  final List<EntryItem> items;
+  final ValueChanged<Period> onChanged;
+  final VoidCallback onOpen;
+
+  void _swipe(DragEndDetails d) {
+    final v = d.primaryVelocity ?? 0;
+    if (v > 300) {
+      HapticFeedback.selectionClick();
+      onChanged(period.shift(-1));
+    } else if (v < -300 && period.canNext(now)) {
+      HapticFeedback.selectionClick();
+      onChanged(period.shift(1));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onHorizontalDragEnd: _swipe,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: <Widget>[
+        PeriodBar(period: period, now: now, onChanged: onChanged, onOpen: onOpen),
+        const SizedBox(height: Ld.space3),
+        MonthSummary(items: items, label: period.summaryLabel(now)),
+      ]),
     );
   }
 }

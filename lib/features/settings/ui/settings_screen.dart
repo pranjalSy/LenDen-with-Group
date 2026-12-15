@@ -24,16 +24,24 @@ class SettingsScreen extends ConsumerWidget {
       children: <Widget>[
         const _Section('Appearance'),
         LdCard(
-          child: _Row(
-            icon: Icons.contrast_rounded,
-            label: 'Theme',
-            value: themeNames[s.themeMode]!,
-            onTap: () => n.setThemeMode(switch (s.themeMode) {
-              ThemeMode.system => ThemeMode.light,
-              ThemeMode.light => ThemeMode.dark,
-              ThemeMode.dark => ThemeMode.system,
-            }),
-          ),
+          child: Column(children: <Widget>[
+            _Row(
+              icon: Icons.contrast_rounded,
+              label: 'Theme',
+              value: themeNames[s.themeMode]!,
+              onTap: () => n.setThemeMode(switch (s.themeMode) {
+                ThemeMode.system => ThemeMode.light,
+                ThemeMode.light => ThemeMode.dark,
+                ThemeMode.dark => ThemeMode.system,
+              }),
+            ),
+            _Row(
+              icon: Icons.calendar_view_week_rounded,
+              label: 'Week starts on',
+              value: s.weekStartsMonday ? 'Monday' : 'Sunday',
+              onTap: () => n.setWeekStartsMonday(!s.weekStartsMonday),
+            ),
+          ]),
         ),
         const _Section('Money'),
         LdCard(

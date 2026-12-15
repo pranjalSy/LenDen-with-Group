@@ -60,7 +60,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         const SizedBox(height: Ld.space5),
         _SplitCard(totals: t),
         const SizedBox(height: Ld.space6),
-        PeriodBar(
+        PeriodHeader(
+          items: items,
           period: _period,
           now: now,
           onChanged: (p) => setState(() => _period = p),
@@ -69,8 +70,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             if (p != null) setState(() => _period = p);
           },
         ),
-        const SizedBox(height: Ld.space3),
-        MonthSummary(items: items, label: _period.summaryLabel(now)),
         if (items.isEmpty)
           EmptyState(
             icon: Icons.receipt_long_rounded,
