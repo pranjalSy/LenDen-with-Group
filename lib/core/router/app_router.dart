@@ -89,6 +89,8 @@ GoRouter buildRouter({required RouteGuardState Function() state, required Listen
               : LendenFormScreen(
                   type: kind == EntryKind.took ? EntryType.took : EntryType.gave,
                   personId: q['personId'],
+                  newName: q['name'],
+                  newPhone: q['phone'],
                 );
           return MaterialPage<void>(fullscreenDialog: true, child: child);
         },

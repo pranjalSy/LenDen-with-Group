@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:drift/drift.dart' show DatabaseConnection, driftRuntimeOptions;
@@ -13,6 +14,8 @@ import 'package:lenden/core/security/secret_hasher.dart';
 import 'package:lenden/core/security/secret_store.dart';
 import 'package:lenden/core/security/security_providers.dart';
 import 'package:lenden/core/settings/app_settings.dart';
+import 'package:lenden/features/contacts/data/phone_contacts.dart';
+import 'package:lenden/features/contacts/logic/contacts_providers.dart';
 import 'package:lenden/features/lock/logic/lock_logic.dart';
 
 /// Fast stand-in for Argon2id.
@@ -38,6 +41,34 @@ class FakeBiometrics implements Biometrics {
   }
 }
 
+/// Phone contacts for tests.
+class FakeContacts implements PhoneContactsSource {
+  FakeContacts({this.access = ContactsAccess.notAsked, this.onRequest = ContactsAccess.granted});
+
+  ContactsAccess access;
+
+  /// What the Android prompt answers.
+  ContactsAccess onRequest;
+  List<PhoneContact> contacts = <PhoneContact>[];
+  int settingsOpened = 0;
+  final StreamController<void> _changes = StreamController<void>.broadcast();
+
+  @override
+  Future<ContactsAccess> status() async => access;
+
+  @override
+  Future<ContactsAccess> request() async => access = onRequest;
+
+  @override
+  Future<List<PhoneContact>> load() async => contacts;
+
+  @override
+  Future<void> openSettings() async => settingsOpened++;
+
+  @override
+  Stream<void> get changes => _changes.stream;
+}
+
 /// Everything a widget test of the whole app needs.
 class TestEnv {
   TestEnv({this.settings = const AppSettings(), bool fingerprint = true})
@@ -50,6 +81,7 @@ class TestEnv {
   final AppDatabase db;
   final MemorySecretStore store;
   final FakeBiometrics bio;
+  final FakeContacts contacts = FakeContacts();
   final AppSettings settings;
   DateTime now = DateTime(2026, 12, 15, 10);
   int resets = 0;
@@ -63,6 +95,7 @@ class TestEnv {
           biometricsProvider.overrideWithValue(bio),
           clockProvider.overrideWithValue(() => now),
           appResetProvider.overrideWithValue(() async => resets++),
+          phoneContactsSourceProvider.overrideWithValue(contacts),
         ],
         child: const LenDenApp(),
       );

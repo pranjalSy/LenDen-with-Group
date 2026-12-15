@@ -2,12 +2,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lenden/core/db/database.dart';
 import 'package:lenden/core/security/security_providers.dart';
+import 'package:lenden/features/contacts/data/phone_contacts.dart';
 
 import '../helpers.dart';
 
 /// Opens the app unlocked, as someone who finished onboarding.
-Future<TestEnv> openApp(WidgetTester t, {Future<void> Function(AppDatabase db)? seed}) async {
+Future<TestEnv> openApp(
+  WidgetTester t, {
+  Future<void> Function(AppDatabase db)? seed,
+  void Function(TestEnv env)? before,
+}) async {
   final env = TestEnv(settings: onboarded);
+  before?.call(env);
   if (seed != null) await t.runAsync(() => seed(env.db));
   await t.pumpWidget(env.app());
   await t.pumpAndSettle();
@@ -81,6 +87,8 @@ void main() {
     await t.tap(find.bySemanticsLabel('Contacts'));
     await settle(t);
     expect(find.text('Recent'), findsOneWidget);
+    await t.tap(find.text('Not now'));
+    await settle(t);
     expect(find.text("You'll get"), findsOneWidget);
     await env.done(t);
   });
@@ -151,7 +159,7 @@ void main() {
 /// Seeds one friend and one entry, then opens their ledger from Contacts.
 Future<TestEnv> openLedger(WidgetTester t, {required String type, required int paise}) async {
   const ts = 1765800000000;
-  final env = await openApp(t, seed: (db) async {
+  final env = await openApp(t, before: (e) => e.contacts.access = ContactsAccess.granted, seed: (db) async {
     await db.into(db.persons).insert(PersonsCompanion.insert(id: 'r', name: 'Rahul Sharma', createdAt: ts, updatedAt: ts));
     await db.into(db.entries).insert(EntriesCompanion.insert(
         id: 'e1', personId: 'r', type: type, amountPaise: paise, date: '2026-12-10', createdAt: ts, updatedAt: ts));

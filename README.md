@@ -52,7 +52,8 @@ Each feature later gets `data/`, `logic/` and `ui/` folders (see the build plan)
 - Home and a friend's ledger (`/contacts/:personId`) list the month's entries by day; swipe left for Edit / Delete, a full swipe deletes, Undo for 5 seconds.
 - Contacts tab: search, Recent (5), friends A to Z, Add by name.
 - Settle up sheet on the ledger: part or full, "You owe" side, Undo; Edit on a settlement reopens it.
-- Not yet: phone contacts, the period calendar, delete friend.
+- Phone contacts (READ_CONTACTS, read only, kept in memory): a card asks for access (or opens app settings), then All contacts A to Z with friends matched by the last 10 digits; tapping a contact starts their first entry (number choice, rename if the name is taken). The friend picker lists contacts too.
+- Not yet: the period calendar, delete friend.
 
 ## Design tokens
 

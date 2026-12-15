@@ -12,11 +12,21 @@ enum EntryType { gave, took }
 /// A friend with their all-time net balance.
 /// Plus: the friend owes the user. Minus: the user owes the friend.
 class Friend {
-  const Friend({required this.id, required this.name, this.phone, required this.balance, this.lastEntryAt});
+  const Friend({
+    required this.id,
+    required this.name,
+    this.phone,
+    this.phoneKey,
+    required this.balance,
+    this.lastEntryAt,
+  });
 
   final String id;
   final String name;
   final String? phone;
+
+  /// Last 10 digits of [phone], to match phone contacts.
+  final String? phoneKey;
   final Money balance;
 
   /// created_at of the newest entry with this friend, for Recent.
@@ -52,6 +62,7 @@ class EntryDraft {
     required this.date,
     this.personId,
     this.newName,
+    this.newPhone,
     this.title,
     this.note,
   });
@@ -61,6 +72,9 @@ class EntryDraft {
   final DateTime date;
   final String? personId;
   final String? newName;
+
+  /// The phone number of a new friend picked from phone contacts.
+  final String? newPhone;
   final String? title;
   final String? note;
 }
@@ -125,6 +139,7 @@ class LendenRepository {
       id: p.id,
       name: p.name,
       phone: p.phone,
+      phoneKey: p.phoneKey,
       balance: Money(r.read(_net) ?? 0),
       lastEntryAt: r.read(_last),
     );
@@ -173,6 +188,13 @@ class LendenRepository {
   Future<EntryRow?> entry(String id) =>
       (db.select(db.entries)..where((e) => e.id.equals(id))).getSingleOrNull();
 
+  Future<PersonRow?> personByPhone(String phone) async {
+    final key = phoneKey(phone);
+    if (key == null) return null;
+    final rows = await (db.select(db.persons)..where((p) => p.phoneKey.equals(key))).get();
+    return rows.isEmpty ? null : rows.first;
+  }
+
   Future<PersonRow?> personByName(String name) => (db.select(db.persons)
         ..where((p) => p.name.collate(Collate.noCase).equals(cleanName(name))))
       .getSingleOrNull();
@@ -187,14 +209,15 @@ class LendenRepository {
           id: id,
           name: clean,
           phone: Value(phone),
-          phoneKey: Value(phone == null ? null : _phoneKey(phone)),
+          phoneKey: Value(phone == null ? null : phoneKey(phone)),
           createdAt: now,
           updatedAt: now,
         ));
     return id;
   }
 
-  static String? _phoneKey(String phone) {
+  /// Last 10 digits, so +91 98765 43210 and 098765-43210 match (TRD Contacts).
+  static String? phoneKey(String phone) {
     final digits = phone.replaceAll(RegExp(r'\D'), '');
     if (digits.isEmpty) return null;
     return digits.length <= 10 ? digits : digits.substring(digits.length - 10);
@@ -221,7 +244,7 @@ class LendenRepository {
   /// set (or joining the friend with that name). Returns the entry id.
   Future<String> addEntry(EntryDraft d) {
     return db.transaction(() async {
-      final personId = d.personId ?? await _personFor(d.newName!);
+      final personId = d.personId ?? await _personFor(d.newName!, phone: d.newPhone);
       final now = _clock().millisecondsSinceEpoch;
       final id = _newId();
       await db.into(db.entries).insert(EntriesCompanion.insert(
@@ -242,7 +265,7 @@ class LendenRepository {
   /// Changes an entry; the friend can change too (or be new).
   Future<void> updateEntry(String id, EntryDraft d) {
     return db.transaction(() async {
-      final personId = d.personId ?? await _personFor(d.newName!);
+      final personId = d.personId ?? await _personFor(d.newName!, phone: d.newPhone);
       await (db.update(db.entries)..where((e) => e.id.equals(id))).write(EntriesCompanion(
         personId: Value(personId),
         type: Value(d.type.name),
@@ -255,9 +278,13 @@ class LendenRepository {
     });
   }
 
-  Future<String> _personFor(String name) async {
-    final existing = await personByName(name);
-    return existing?.id ?? await addPerson(name);
+  /// The friend for a typed name or picked contact: the same number first,
+  /// then the same name, else a new friend.
+  Future<String> _personFor(String name, {String? phone}) async {
+    final byPhone = phone == null ? null : await personByPhone(phone);
+    if (byPhone != null) return byPhone.id;
+    final byName = await personByName(name);
+    return byName?.id ?? await addPerson(name, phone: phone);
   }
 
   /// Deletes an entry and returns it, so Undo can put it back.

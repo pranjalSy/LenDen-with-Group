@@ -19,10 +19,21 @@ import 'friend_picker.dart';
 /// Lent money / Borrowed money (screens 9 and 10), for a new entry or to edit
 /// one ([entryId]). [personId] pre-picks the friend (from their ledger).
 class LendenFormScreen extends ConsumerStatefulWidget {
-  const LendenFormScreen({super.key, this.type = EntryType.gave, this.personId, this.entryId});
+  const LendenFormScreen({
+    super.key,
+    this.type = EntryType.gave,
+    this.personId,
+    this.entryId,
+    this.newName,
+    this.newPhone,
+  });
 
   final EntryType type;
   final String? personId;
+
+  /// A phone contact who isn't a friend yet (from the Contacts tab).
+  final String? newName;
+  final String? newPhone;
   final String? entryId;
 
   @override
@@ -52,6 +63,8 @@ class _LendenFormScreenState extends ConsumerState<LendenFormScreen> {
       _load();
     } else if (widget.personId != null) {
       _preselect(widget.personId!);
+    } else if (widget.newName != null) {
+      _friend = PickedFriend.newName(widget.newName!, phone: widget.newPhone);
     }
   }
 
@@ -135,6 +148,7 @@ class _LendenFormScreenState extends ConsumerState<LendenFormScreen> {
       date: _date,
       personId: _friend!.friend?.id,
       newName: _friend!.newName,
+      newPhone: _friend!.newName == null ? null : _friend!.phone,
       title: _title.text,
       note: _note.text,
     );
