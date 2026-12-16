@@ -16,6 +16,7 @@ import 'package:lenden/core/security/security_providers.dart';
 import 'package:lenden/core/settings/app_settings.dart';
 import 'package:lenden/features/contacts/data/phone_contacts.dart';
 import 'package:lenden/features/contacts/logic/contacts_providers.dart';
+import 'package:lenden/features/import_export/logic/backup_providers.dart';
 import 'package:lenden/features/lock/logic/lock_logic.dart';
 
 /// Fast stand-in for Argon2id.
@@ -69,6 +70,18 @@ class FakeContacts implements PhoneContactsSource {
   Stream<void> get changes => _changes.stream;
 }
 
+/// Files in and out for tests: shared files are kept, picks return [toPick].
+class FakeBackupFiles implements BackupFiles {
+  final List<(String name, String text)> shared = <(String, String)>[];
+  String? toPick;
+
+  @override
+  Future<void> share(String name, String text, String mime) async => shared.add((name, text));
+
+  @override
+  Future<String?> pickCsv() async => toPick;
+}
+
 /// Everything a widget test of the whole app needs.
 class TestEnv {
   TestEnv({this.settings = const AppSettings(), bool fingerprint = true})
@@ -82,6 +95,7 @@ class TestEnv {
   final MemorySecretStore store;
   final FakeBiometrics bio;
   final FakeContacts contacts = FakeContacts();
+  final FakeBackupFiles files = FakeBackupFiles();
   final AppSettings settings;
   DateTime now = DateTime(2026, 12, 15, 10);
   int resets = 0;
@@ -96,6 +110,7 @@ class TestEnv {
           clockProvider.overrideWithValue(() => now),
           appResetProvider.overrideWithValue(() async => resets++),
           phoneContactsSourceProvider.overrideWithValue(contacts),
+          backupFilesProvider.overrideWithValue(files),
         ],
         child: const LenDenApp(),
       );

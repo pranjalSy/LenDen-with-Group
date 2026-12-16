@@ -7,6 +7,8 @@ import '../../features/groups/ui/group_detail_screen.dart';
 import '../../features/groups/ui/group_edit_screen.dart';
 import '../../features/groups/ui/groups_screen.dart';
 import '../../features/home/ui/home_screen.dart';
+import '../../features/import_export/data/backup_csv.dart';
+import '../../features/import_export/ui/import_screen.dart';
 import '../../features/lenden/data/lenden_repository.dart';
 import '../../features/lenden/ui/entry_form_screen.dart';
 import '../../features/lenden/ui/lenden_form_screen.dart';
@@ -115,6 +117,12 @@ GoRouter buildRouter({required RouteGuardState Function() state, required Listen
         builder: (context, st) => const ChangeQuestionScreen(),
       ),
       GoRoute(parentNavigatorKey: rootKey, path: '/settings/delete', builder: (context, st) => const DeleteAllScreen()),
+      GoRoute(
+        parentNavigatorKey: rootKey,
+        path: '/settings/import',
+        redirect: (context, st) => st.extra is ParsedBackup ? null : '/settings',
+        builder: (context, st) => ImportScreen(backup: st.extra! as ParsedBackup),
+      ),
       GoRoute(
         parentNavigatorKey: rootKey,
         path: '/groups/new',

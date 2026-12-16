@@ -13,6 +13,7 @@ import '../../../shared/widgets/screen_scaffold.dart';
 import '../../../shared/widgets/text_dialog.dart';
 import '../../contacts/data/phone_contacts.dart';
 import '../../contacts/logic/contacts_providers.dart';
+import '../../import_export/ui/import_screen.dart';
 
 /// The app version shown at the bottom (pubspec.yaml).
 const String kAppVersion = '1.0.0';
@@ -38,9 +39,9 @@ class SettingsScreen extends ConsumerWidget {
     final bio = ref.read(biometricsProvider);
     if (!await bio.isAvailable()) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Add a fingerprint in your phone settings first.')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Add a fingerprint in your phone settings first.')));
       }
       return;
     }
@@ -56,22 +57,29 @@ class SettingsScreen extends ConsumerWidget {
       useSafeArea: true,
       backgroundColor: c.surface,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(Ld.radiusSheet))),
-      builder: (context) => ListView(shrinkWrap: true, padding: const EdgeInsets.all(Ld.space4), children: <Widget>[
-        Padding(
-          padding: const EdgeInsets.fromLTRB(Ld.space2, 0, Ld.space2, Ld.space2),
-          child: Semantics(header: true, child: Text(title, style: LdType.headline.copyWith(color: c.text))),
-        ),
-        for (final (value, label) in options)
-          Semantics(
-            selected: value == current,
-            inMutuallyExclusiveGroup: true,
-            child: ListTile(
-              title: Text(label, style: LdType.rowTitle.copyWith(color: c.text)),
-              trailing: value == current ? Icon(Icons.check_rounded, color: c.brand) : null,
-              onTap: () => Navigator.pop(context, value),
+      builder: (context) => ListView(
+        shrinkWrap: true,
+        padding: const EdgeInsets.all(Ld.space4),
+        children: <Widget>[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(Ld.space2, 0, Ld.space2, Ld.space2),
+            child: Semantics(
+              header: true,
+              child: Text(title, style: LdType.headline.copyWith(color: c.text)),
             ),
           ),
-      ]),
+          for (final (value, label) in options)
+            Semantics(
+              selected: value == current,
+              inMutuallyExclusiveGroup: true,
+              child: ListTile(
+                title: Text(label, style: LdType.rowTitle.copyWith(color: c.text)),
+                trailing: value == current ? Icon(Icons.check_rounded, color: c.brand) : null,
+                onTap: () => Navigator.pop(context, value),
+              ),
+            ),
+        ],
+      ),
     );
   }
 
@@ -83,7 +91,11 @@ class SettingsScreen extends ConsumerWidget {
     final f = ref.watch(moneyFormatterProvider);
     final access = ref.watch(contactsAccessProvider).value;
     final hasFinger = ref.watch(biometricAvailableProvider).value ?? false;
-    const themeNames = <ThemeMode, String>{ThemeMode.system: 'System', ThemeMode.light: 'Light', ThemeMode.dark: 'Dark'};
+    const themeNames = <ThemeMode, String>{
+      ThemeMode.system: 'System',
+      ThemeMode.light: 'Light',
+      ThemeMode.dark: 'Dark',
+    };
     String numberLabel(NumberStyle st) =>
         MoneyFormatter(style: st, currencyCode: s.currencyCode).number(const Money.units(100000));
 
@@ -93,39 +105,54 @@ class SettingsScreen extends ConsumerWidget {
         const SizedBox(height: Ld.space3),
         LdCard(
           padding: const EdgeInsets.all(Ld.space4),
-          child: Row(children: <Widget>[
-            Avatar(name: s.userName.isEmpty ? '?' : s.userName, size: 48),
-            const SizedBox(width: Ld.space3),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: <Widget>[
-                Text(s.userName.isEmpty ? 'Your name' : s.userName,
-                    maxLines: 1, overflow: TextOverflow.ellipsis, style: LdType.headline.copyWith(color: c.text)),
-                Text('Shown on Home and in PDF reports', style: LdType.caption.copyWith(color: c.textSecondary)),
-              ]),
-            ),
-            LdIconButton(icon: Icons.edit_rounded, label: 'Change your name', onTap: () => _editName(context, ref, s.userName)),
-          ]),
+          child: Row(
+            children: <Widget>[
+              Avatar(name: s.userName.isEmpty ? '?' : s.userName, size: 48),
+              const SizedBox(width: Ld.space3),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      s.userName.isEmpty ? 'Your name' : s.userName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: LdType.headline.copyWith(color: c.text),
+                    ),
+                    Text('Shown on Home and in PDF reports', style: LdType.caption.copyWith(color: c.textSecondary)),
+                  ],
+                ),
+              ),
+              LdIconButton(
+                icon: Icons.edit_rounded,
+                label: 'Change your name',
+                onTap: () => _editName(context, ref, s.userName),
+              ),
+            ],
+          ),
         ),
         const _Section('Security'),
         LdCard(
-          child: Column(children: <Widget>[
-            _Row(icon: Icons.pin_rounded, label: 'Change PIN', onTap: () => context.push('/settings/pin')),
-            _divider(c),
-            _SwitchRow(
-              icon: Icons.fingerprint_rounded,
-              label: 'Unlock with fingerprint',
-              sub: hasFinger ? null : 'No fingerprint set up on this phone',
-              value: s.biometricEnabled,
-              onChanged: (v) => _fingerprint(context, ref, v),
-            ),
-            _divider(c),
-            _Row(
-              icon: Icons.help_outline_rounded,
-              label: 'Security question',
-              sub: s.securityQuestion.isEmpty ? null : s.securityQuestion,
-              onTap: () => context.push('/settings/question'),
-            ),
-          ]),
+          child: Column(
+            children: <Widget>[
+              _Row(icon: Icons.pin_rounded, label: 'Change PIN', onTap: () => context.push('/settings/pin')),
+              _divider(c),
+              _SwitchRow(
+                icon: Icons.fingerprint_rounded,
+                label: 'Unlock with fingerprint',
+                sub: hasFinger ? null : 'No fingerprint set up on this phone',
+                value: s.biometricEnabled,
+                onChanged: (v) => _fingerprint(context, ref, v),
+              ),
+              _divider(c),
+              _Row(
+                icon: Icons.help_outline_rounded,
+                label: 'Security question',
+                sub: s.securityQuestion.isEmpty ? null : s.securityQuestion,
+                onTap: () => context.push('/settings/question'),
+              ),
+            ],
+          ),
         ),
         const _Section('Appearance'),
         LdCard(
@@ -134,87 +161,94 @@ class SettingsScreen extends ConsumerWidget {
             label: 'Theme',
             value: themeNames[s.themeMode]!,
             onTap: () async {
-              final v = await _choose(
-                context,
-                'Theme',
-                <(ThemeMode, String)>[for (final e in themeNames.entries) (e.key, e.value)],
-                s.themeMode,
-              );
+              final v = await _choose(context, 'Theme', <(ThemeMode, String)>[
+                for (final e in themeNames.entries) (e.key, e.value),
+              ], s.themeMode);
               if (v != null) await n.setThemeMode(v);
             },
           ),
         ),
         const _Section('Money'),
         LdCard(
-          child: Column(children: <Widget>[
-            _Row(
-              icon: Icons.currency_rupee_rounded,
-              label: 'Currency',
-              value: '${f.symbol} ${s.currencyCode}',
-              onTap: () async {
-                final v = await _choose(
-                  context,
-                  'Currency',
-                  <(String, String)>[
+          child: Column(
+            children: <Widget>[
+              _Row(
+                icon: Icons.currency_rupee_rounded,
+                label: 'Currency',
+                value: '${f.symbol} ${s.currencyCode}',
+                onTap: () async {
+                  final v = await _choose(context, 'Currency', <(String, String)>[
                     for (final code in kCurrencies) (code, '${MoneyFormatter(currencyCode: code).symbol}  $code'),
-                  ],
-                  s.currencyCode,
-                );
-                if (v != null) await n.setCurrency(v);
-              },
-            ),
-            _divider(c),
-            _Row(
-              icon: Icons.format_list_numbered_rounded,
-              label: 'Number format',
-              value: f.number(const Money.units(100000)),
-              onTap: () async {
-                final v = await _choose(
-                  context,
-                  'Number format',
-                  <(NumberStyle, String)>[
+                  ], s.currencyCode);
+                  if (v != null) await n.setCurrency(v);
+                },
+              ),
+              _divider(c),
+              _Row(
+                icon: Icons.format_list_numbered_rounded,
+                label: 'Number format',
+                value: f.number(const Money.units(100000)),
+                onTap: () async {
+                  final v = await _choose(context, 'Number format', <(NumberStyle, String)>[
                     (NumberStyle.indian, 'Indian  ${numberLabel(NumberStyle.indian)}'),
                     (NumberStyle.international, 'International  ${numberLabel(NumberStyle.international)}'),
-                  ],
-                  s.numberStyle,
-                );
-                if (v != null) await n.setNumberStyle(v);
-              },
-            ),
-            _divider(c),
-            _Row(
-              icon: Icons.calendar_month_rounded,
-              label: 'Week starts on',
-              value: s.weekStartsMonday ? 'Monday' : 'Sunday',
-              onTap: () async {
-                final v = await _choose(
-                  context,
-                  'Week starts on',
-                  const <(bool, String)>[(true, 'Monday'), (false, 'Sunday')],
-                  s.weekStartsMonday,
-                );
-                if (v != null) await n.setWeekStartsMonday(v);
-              },
-            ),
-          ]),
+                  ], s.numberStyle);
+                  if (v != null) await n.setNumberStyle(v);
+                },
+              ),
+              _divider(c),
+              _Row(
+                icon: Icons.calendar_month_rounded,
+                label: 'Week starts on',
+                value: s.weekStartsMonday ? 'Monday' : 'Sunday',
+                onTap: () async {
+                  final v = await _choose(context, 'Week starts on', const <(bool, String)>[
+                    (true, 'Monday'),
+                    (false, 'Sunday'),
+                  ], s.weekStartsMonday);
+                  if (v != null) await n.setWeekStartsMonday(v);
+                },
+              ),
+            ],
+          ),
         ),
         const _Section('Data'),
         LdCard(
-          child: _Row(
-            icon: Icons.contacts_rounded,
-            label: 'Contacts access',
-            value: switch (access) {
-              ContactsAccess.granted => 'Allowed',
-              null => '',
-              _ => 'Not allowed',
-            },
-            onTap: () async {
-              if (access == ContactsAccess.granted || access == ContactsAccess.blocked) {
-                await ref.read(phoneContactsSourceProvider).openSettings();
-              } else {
-                await ref.read(contactsAccessProvider.notifier).allow();
-              }
-            },
+          child: Column(
+            children: <Widget>[
+              _Row(
+                icon: Icons.upload_file_rounded,
+                label: 'Export CSV',
+                value: 'Backup file',
+                onTap: () => exportBackup(context, ref),
+              ),
+              _divider(c),
+              _Row(icon: Icons.download_rounded, label: 'Import CSV', onTap: () => startImport(context, ref)),
+              _divider(c),
+              _Row(
+                icon: Icons.contacts_rounded,
+                label: 'Contacts access',
+                value: switch (access) {
+                  ContactsAccess.granted => 'Allowed',
+                  null => '',
+                  _ => 'Not allowed',
+                },
+                onTap: () async {
+                  if (access == ContactsAccess.granted || access == ContactsAccess.blocked) {
+                    await ref.read(phoneContactsSourceProvider).openSettings();
+                  } else {
+                    await ref.read(contactsAccessProvider.notifier).allow();
+                  }
+                },
+              ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(Ld.space1, Ld.space2, Ld.space1, 0),
+          child: Text(
+            'Exported files are not encrypted. Keep them safe.',
+            style: LdType.caption.copyWith(color: c.textSecondary),
           ),
         ),
         const SizedBox(height: Ld.space6),
@@ -228,17 +262,26 @@ class SettingsScreen extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: Ld.space6),
-        Row(mainAxisAlignment: MainAxisAlignment.center, children: <Widget>[
-          Icon(Icons.lock_rounded, size: 16, color: c.textSecondary),
-          const SizedBox(width: Ld.space1),
-          Flexible(
-            child: Text('Everything stays on this phone',
-                textAlign: TextAlign.center, style: LdType.caption.copyWith(color: c.textSecondary)),
-          ),
-        ]),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: <Widget>[
+            Icon(Icons.lock_rounded, size: 16, color: c.textSecondary),
+            const SizedBox(width: Ld.space1),
+            Flexible(
+              child: Text(
+                'Everything stays on this phone',
+                textAlign: TextAlign.center,
+                style: LdType.caption.copyWith(color: c.textSecondary),
+              ),
+            ),
+          ],
+        ),
         const SizedBox(height: Ld.space1),
-        Text('LenDen $kAppVersion',
-            textAlign: TextAlign.center, style: LdType.caption.copyWith(color: c.textTertiary)),
+        Text(
+          'LenDen $kAppVersion',
+          textAlign: TextAlign.center,
+          style: LdType.caption.copyWith(color: c.textTertiary),
+        ),
       ],
     );
   }
@@ -253,12 +296,12 @@ class _Section extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(Ld.space1, Ld.space6, Ld.space1, Ld.space2),
-        child: Semantics(
-          header: true,
-          child: Text(title, style: LdType.label.copyWith(color: context.ld.textSecondary)),
-        ),
-      );
+    padding: const EdgeInsets.fromLTRB(Ld.space1, Ld.space6, Ld.space1, Ld.space2),
+    child: Semantics(
+      header: true,
+      child: Text(title, style: LdType.label.copyWith(color: context.ld.textSecondary)),
+    ),
+  );
 }
 
 class _Badge extends StatelessWidget {
@@ -304,30 +347,39 @@ class _Row extends StatelessWidget {
           constraints: const BoxConstraints(minHeight: 56),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: Ld.space4, vertical: Ld.space2),
-            child: Row(children: <Widget>[
-              _Badge(icon: icon, danger: danger),
-              const SizedBox(width: Ld.space3),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: <Widget>[
-                  Text(label, style: LdType.rowTitle.copyWith(color: danger ? c.danger : c.text)),
-                  if (sub != null)
-                    Text(sub!,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: LdType.caption.copyWith(color: c.textSecondary)),
-                ]),
-              ),
-              if (value != null && value!.isNotEmpty) ...<Widget>[
-                const SizedBox(width: Ld.space2),
-                Flexible(
-                  child: Text(value!,
+            child: Row(
+              children: <Widget>[
+                _Badge(icon: icon, danger: danger),
+                const SizedBox(width: Ld.space3),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(label, style: LdType.rowTitle.copyWith(color: danger ? c.danger : c.text)),
+                      if (sub != null)
+                        Text(
+                          sub!,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: LdType.caption.copyWith(color: c.textSecondary),
+                        ),
+                    ],
+                  ),
+                ),
+                if (value != null && value!.isNotEmpty) ...<Widget>[
+                  const SizedBox(width: Ld.space2),
+                  Flexible(
+                    child: Text(
+                      value!,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: LdType.body.copyWith(color: c.textSecondary, fontSize: 14)),
-                ),
+                      style: LdType.body.copyWith(color: c.textSecondary, fontSize: 14),
+                    ),
+                  ),
+                ],
+                Icon(Icons.chevron_right_rounded, size: 20, color: c.textSecondary),
               ],
-              Icon(Icons.chevron_right_rounded, size: 20, color: c.textSecondary),
-            ]),
+            ),
           ),
         ),
       ),
@@ -354,17 +406,22 @@ class _SwitchRow extends StatelessWidget {
           constraints: const BoxConstraints(minHeight: 56),
           child: Padding(
             padding: const EdgeInsets.only(left: Ld.space4, right: Ld.space2, top: Ld.space2, bottom: Ld.space2),
-            child: Row(children: <Widget>[
-              _Badge(icon: icon),
-              const SizedBox(width: Ld.space3),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: <Widget>[
-                  Text(label, style: LdType.rowTitle.copyWith(color: c.text)),
-                  if (sub != null) Text(sub!, style: LdType.caption.copyWith(color: c.textSecondary)),
-                ]),
-              ),
-              Switch(value: value, onChanged: onChanged, activeThumbColor: c.onBrand, activeTrackColor: c.brand),
-            ]),
+            child: Row(
+              children: <Widget>[
+                _Badge(icon: icon),
+                const SizedBox(width: Ld.space3),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(label, style: LdType.rowTitle.copyWith(color: c.text)),
+                      if (sub != null) Text(sub!, style: LdType.caption.copyWith(color: c.textSecondary)),
+                    ],
+                  ),
+                ),
+                Switch(value: value, onChanged: onChanged, activeThumbColor: c.onBrand, activeTrackColor: c.brand),
+              ],
+            ),
           ),
         ),
       ),
