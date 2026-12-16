@@ -145,7 +145,10 @@ class _LockScreenState extends ConsumerState<LockScreen> {
                   Row(mainAxisSize: MainAxisSize.min, children: <Widget>[
                     Icon(Icons.lock_outline_rounded, size: 14, color: c.textSecondary),
                     const SizedBox(width: Ld.space1),
-                    Text('Stored only on this phone', style: LdType.caption.copyWith(color: c.textSecondary)),
+                    Flexible(
+                      child: Text('Stored only on this phone',
+                          textAlign: TextAlign.center, style: LdType.caption.copyWith(color: c.textSecondary)),
+                    ),
                   ]),
                   const SizedBox(height: Ld.space6),
                 ],

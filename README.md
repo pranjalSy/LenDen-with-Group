@@ -76,6 +76,11 @@ Each feature later gets `data/`, `logic/` and `ui/` folders (see the build plan)
 - PDF report (`import_export/data/pdf_report.dart`): A4, LenDen, your name, date and currency, a summary of every friend's balance with totals, then each friend's entries, newest first. From Settings › Export PDF report (all friends or one) or a friend's ⋯ menu. Roboto from the Flutter SDK (Apache 2.0, has ₹) is bundled in `assets/fonts/pdf/`.
 - Not yet: Glass level.
 
+## Polish (Phase 7)
+
+- `test/performance_test.dart`: 10,000 entries across 200 friends; friends, totals, a month and a ledger each load in a few ms on the PC (TRD target: under 300 ms on a mid-range phone).
+- `test/large_text_test.dart`: every main screen at phone size with text at 1.5x and 2x; any overflow fails. Amounts at the end of rows shrink to fit, long names and labels end in "…".
+
 ## Logo and icons
 
 The mark is "Rupaya chakra": a rupee inside two arrows with solid heads going round (money goes out and comes back), white and mint on brand green #0F5C45.

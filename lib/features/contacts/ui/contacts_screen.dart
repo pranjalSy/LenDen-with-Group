@@ -93,12 +93,17 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
               sliver: SliverToBoxAdapter(
                 child: SizedBox(
                   height: 48,
-                  child: Row(children: <Widget>[
-                    Expanded(
-                      child: Semantics(header: true, child: Text('Contacts', style: LdType.title.copyWith(color: c.text))),
-                    ),
-                    LdIconButton(icon: Icons.person_add_alt_1_rounded, label: 'Add by name', onTap: _addByName),
-                  ]),
+                  child: Row(
+                    children: <Widget>[
+                      Expanded(
+                        child: Semantics(
+                          header: true,
+                          child: Text('Contacts', style: LdType.title.copyWith(color: c.text)),
+                        ),
+                      ),
+                      LdIconButton(icon: Icons.person_add_alt_1_rounded, label: 'Add by name', onTap: _addByName),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -119,48 +124,54 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
             ),
             SliverPadding(
               padding: const EdgeInsets.symmetric(horizontal: Ld.space5),
-              sliver: SliverList.list(children: <Widget>[
-                if (!granted && !cardHidden && access != null && _q.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: Ld.space4),
-                    child: _AccessCard(
-                      blocked: access == ContactsAccess.blocked,
-                      onAllow: () => ref.read(contactsAccessProvider.notifier).allow(),
-                      onNotNow: () => ref.read(contactsCardHiddenProvider.notifier).hide(),
+              sliver: SliverList.list(
+                children: <Widget>[
+                  if (!granted && !cardHidden && access != null && _q.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: Ld.space4),
+                      child: _AccessCard(
+                        blocked: access == ContactsAccess.blocked,
+                        onAllow: () => ref.read(contactsAccessProvider.notifier).allow(),
+                        onNotNow: () => ref.read(contactsCardHiddenProvider.notifier).hide(),
+                      ),
                     ),
-                  ),
-                if (all.isEmpty && (granted || cardHidden || access == null))
-                  EmptyState(
-                    icon: Icons.person_rounded,
-                    title: 'No friends yet',
-                    message: 'Add a friend by name, or save your first entry with someone new.',
-                    action: FilledButton.icon(
-                      onPressed: _addByName,
-                      icon: const Icon(Icons.person_add_alt_1_rounded, size: 20),
-                      label: const Text('Add a friend'),
-                      style: FilledButton.styleFrom(minimumSize: const Size(0, Ld.sizeControl)),
+                  if (all.isEmpty && (granted || cardHidden || access == null))
+                    EmptyState(
+                      icon: Icons.person_rounded,
+                      title: 'No friends yet',
+                      message: 'Add a friend by name, or save your first entry with someone new.',
+                      action: FilledButton.icon(
+                        onPressed: _addByName,
+                        icon: const Icon(Icons.person_add_alt_1_rounded, size: 20),
+                        label: const Text('Add a friend'),
+                        style: FilledButton.styleFrom(minimumSize: const Size(0, Ld.sizeControl)),
+                      ),
                     ),
-                  ),
-                if (recent.isNotEmpty) ...<Widget>[
-                  _Section(title: 'Recent', trailing: 'Last ${recent.length}'),
-                  SizedBox(
-                    height: 112,
-                    child: ListView.separated(
-                      scrollDirection: Axis.horizontal,
-                      itemCount: recent.length,
-                      separatorBuilder: (_, _) => const SizedBox(width: Ld.space2),
-                      itemBuilder: (context, i) => _RecentTile(friend: recent[i], onTap: () => _openFriend(recent[i])),
+                  if (recent.isNotEmpty) ...<Widget>[
+                    _Section(title: 'Recent', trailing: 'Last ${recent.length}'),
+                    SizedBox(
+                      height: 112,
+                      child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        itemCount: recent.length,
+                        separatorBuilder: (_, _) => const SizedBox(width: Ld.space2),
+                        itemBuilder: (context, i) =>
+                            _RecentTile(friend: recent[i], onTap: () => _openFriend(recent[i])),
+                      ),
                     ),
-                  ),
+                  ],
+                  if (all.isNotEmpty) _Section(title: granted ? 'All contacts' : 'Friends', trailing: '${rows.length}'),
+                  if (all.isNotEmpty && rows.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.all(Ld.space6),
+                      child: Text(
+                        'No one matches "$_q".',
+                        textAlign: TextAlign.center,
+                        style: LdType.body.copyWith(color: c.textSecondary),
+                      ),
+                    ),
                 ],
-                if (all.isNotEmpty) _Section(title: granted ? 'All contacts' : 'Friends', trailing: '${rows.length}'),
-                if (all.isNotEmpty && rows.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.all(Ld.space6),
-                    child: Text('No one matches "$_q".',
-                        textAlign: TextAlign.center, style: LdType.body.copyWith(color: c.textSecondary)),
-                  ),
-              ]),
+              ),
             ),
             SliverPadding(
               padding: EdgeInsets.fromLTRB(Ld.space5, 0, Ld.space5, ScreenScaffold.navClearance + bottom),
@@ -195,10 +206,7 @@ String _letter(String name) {
 }
 
 class _Item {
-  const _Item.letter(String this.letter)
-      : row = null,
-        first = false,
-        last = false;
+  const _Item.letter(String this.letter) : row = null, first = false, last = false;
   const _Item.row(ContactRow this.row, {required this.first, required this.last}) : letter = null;
 
   final String? letter;
@@ -250,14 +258,16 @@ class _SearchHeader extends SliverPersistentHeaderDelegate {
 
   @override
   Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) => SizedBox.expand(
-        child: ColoredBox(
-          color: color,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: Ld.space5),
-            child: Center(child: SizedBox(height: Ld.sizeControl, child: child)),
-          ),
+    child: ColoredBox(
+      color: color,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: Ld.space5),
+        child: Center(
+          child: SizedBox(height: Ld.sizeControl, child: child),
         ),
-      );
+      ),
+    ),
+  );
 
   @override
   bool shouldRebuild(_SearchHeader old) => old.child != child || old.color != color;
@@ -314,30 +324,33 @@ class _AccessCard extends StatelessWidget {
     final c = context.ld;
     return LdCard(
       padding: const EdgeInsets.all(Ld.space5),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: <Widget>[
-        Container(
-          width: 44,
-          height: 44,
-          decoration: BoxDecoration(color: c.brandTint, shape: BoxShape.circle),
-          child: Icon(Icons.contacts_rounded, color: c.brand, size: 22),
-        ),
-        const SizedBox(height: Ld.space3),
-        Semantics(
-          header: true,
-          child: Text('See your phone contacts here', style: LdType.headline.copyWith(color: c.text)),
-        ),
-        const SizedBox(height: Ld.space2),
-        Text(
-          blocked
-              ? 'Contacts access is off for LenDen. Turn it on in Settings to pick friends from your contacts.'
-              : 'Pick friends straight from your contacts. LenDen only reads names and numbers, and they never leave this phone.',
-          style: LdType.body.copyWith(color: c.textSecondary),
-        ),
-        const SizedBox(height: Ld.space4),
-        PrimaryButton(label: blocked ? 'Open settings' : 'Allow contacts', onPressed: onAllow),
-        const SizedBox(height: Ld.space2),
-        SecondaryButton(label: 'Not now', onPressed: onNotNow),
-      ]),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(color: c.brandTint, shape: BoxShape.circle),
+            child: Icon(Icons.contacts_rounded, color: c.brand, size: 22),
+          ),
+          const SizedBox(height: Ld.space3),
+          Semantics(
+            header: true,
+            child: Text('See your phone contacts here', style: LdType.headline.copyWith(color: c.text)),
+          ),
+          const SizedBox(height: Ld.space2),
+          Text(
+            blocked
+                ? 'Contacts access is off for LenDen. Turn it on in Settings to pick friends from your contacts.'
+                : 'Pick friends straight from your contacts. LenDen only reads names and numbers, and they never leave this phone.',
+            style: LdType.body.copyWith(color: c.textSecondary),
+          ),
+          const SizedBox(height: Ld.space4),
+          PrimaryButton(label: blocked ? 'Open settings' : 'Allow contacts', onPressed: onAllow),
+          const SizedBox(height: Ld.space2),
+          SecondaryButton(label: 'Not now', onPressed: onNotNow),
+        ],
+      ),
     );
   }
 }
@@ -353,11 +366,16 @@ class _Section extends StatelessWidget {
     final c = context.ld;
     return Padding(
       padding: const EdgeInsets.fromLTRB(Ld.space1, Ld.space6, Ld.space1, Ld.space3),
-      child: Row(children: <Widget>[
-        Semantics(header: true, child: Text(title, style: LdType.headline.copyWith(color: c.text))),
-        const Spacer(),
-        Text(trailing, style: LdType.caption.copyWith(color: c.textSecondary)),
-      ]),
+      child: Row(
+        children: <Widget>[
+          Semantics(
+            header: true,
+            child: Text(title, style: LdType.headline.copyWith(color: c.text)),
+          ),
+          const Spacer(),
+          Text(trailing, style: LdType.caption.copyWith(color: c.textSecondary)),
+        ],
+      ),
     );
   }
 }
@@ -396,18 +414,29 @@ class _RecentTile extends StatelessWidget {
             width: 80,
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: Ld.space1, vertical: Ld.space3),
-              child: Column(children: <Widget>[
-                Avatar(name: friend.name),
-                const SizedBox(height: Ld.space2),
-                Text(friend.firstName,
-                    maxLines: 1, overflow: TextOverflow.ellipsis, style: LdType.micro.copyWith(color: c.text)),
-                const SizedBox(height: 2),
-                if (friend.balance.isZero)
-                  Text('Settled', style: LdType.micro.copyWith(color: c.textSecondary))
-                else
-                  AmountText(friend.balance.abs(),
-                      style: LdType.micro, direction: w.dir, showSign: true, colorAmount: true),
-              ]),
+              child: Column(
+                children: <Widget>[
+                  Avatar(name: friend.name),
+                  const SizedBox(height: Ld.space2),
+                  Text(
+                    friend.firstName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: LdType.micro.copyWith(color: c.text),
+                  ),
+                  const SizedBox(height: 2),
+                  if (friend.balance.isZero)
+                    Text('Settled', style: LdType.micro.copyWith(color: c.textSecondary))
+                  else
+                    AmountText(
+                      friend.balance.abs(),
+                      style: LdType.micro,
+                      direction: w.dir,
+                      showSign: true,
+                      colorAmount: true,
+                    ),
+                ],
+              ),
             ),
           ),
         ),
@@ -432,18 +461,32 @@ class _ContactRowTile extends StatelessWidget {
       MoneyDirection.owe => c.owe,
       _ => c.textSecondary,
     };
-    return Consumer(builder: (context, ref, _) {
-      final fmt = ref.watch(moneyFormatterProvider);
-      final label = <String>[
-        row.name,
-        ?row.phone,
-        if (f == null) 'add an entry' else if (f.balance.isZero) 'Settled' else '${w!.word} ${fmt.format(f.balance.abs())}',
-      ].join(', ');
-      return _tile(context, c, f, w, color, label);
-    });
+    return Consumer(
+      builder: (context, ref, _) {
+        final fmt = ref.watch(moneyFormatterProvider);
+        final label = <String>[
+          row.name,
+          ?row.phone,
+          if (f == null)
+            'add an entry'
+          else if (f.balance.isZero)
+            'Settled'
+          else
+            '${w!.word} ${fmt.format(f.balance.abs())}',
+        ].join(', ');
+        return _tile(context, c, f, w, color, label);
+      },
+    );
   }
 
-  Widget _tile(BuildContext context, LdColors c, Friend? f, ({String word, MoneyDirection dir})? w, Color color, String label) {
+  Widget _tile(
+    BuildContext context,
+    LdColors c,
+    Friend? f,
+    ({String word, MoneyDirection dir})? w,
+    Color color,
+    String label,
+  ) {
     return Semantics(
       container: true,
       button: true,
@@ -456,26 +499,48 @@ class _ContactRowTile extends StatelessWidget {
           constraints: const BoxConstraints(minHeight: Ld.sizeRow),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: Ld.space4, vertical: Ld.space3),
-            child: Row(children: <Widget>[
-              Avatar(name: row.name),
-              const SizedBox(width: Ld.space3),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: <Widget>[
-                  Text(row.name,
-                      maxLines: 1, overflow: TextOverflow.ellipsis, style: LdType.rowTitle.copyWith(color: c.text)),
-                  if (row.phone != null)
-                    Text(row.phone!, style: LdType.caption.copyWith(color: c.textSecondary)),
-                ]),
-              ),
-              if (f == null)
-                ExcludeSemantics(child: Icon(Icons.add_circle_rounded, color: c.brand, size: 26))
-              else
-                Column(crossAxisAlignment: CrossAxisAlignment.end, children: <Widget>[
-                  AmountText(f.balance.abs(),
-                      style: LdType.amount, direction: w!.dir, showSign: !f.balance.isZero, colorAmount: true),
-                  Text(w.word, style: LdType.micro.copyWith(color: color)),
-                ]),
-            ]),
+            child: Row(
+              children: <Widget>[
+                Avatar(name: row.name),
+                const SizedBox(width: Ld.space3),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        row.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: LdType.rowTitle.copyWith(color: c.text),
+                      ),
+                      if (row.phone != null) Text(row.phone!, style: LdType.caption.copyWith(color: c.textSecondary)),
+                    ],
+                  ),
+                ),
+                if (f == null)
+                  ExcludeSemantics(child: Icon(Icons.add_circle_rounded, color: c.brand, size: 26))
+                else
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerRight,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: <Widget>[
+                          AmountText(
+                            f.balance.abs(),
+                            style: LdType.amount,
+                            direction: w!.dir,
+                            showSign: !f.balance.isZero,
+                            colorAmount: true,
+                          ),
+                          Text(w.word, style: LdType.micro.copyWith(color: color)),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           ),
         ),
       ),

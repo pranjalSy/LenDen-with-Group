@@ -74,8 +74,11 @@ class _GroupTile extends ConsumerWidget {
     final c = context.ld;
     final fmt = ref.watch(moneyFormatterProvider);
     final g = group;
-    final sub = '${g.people} people · ${g.lastBill == null ? 'no bills yet' : 'last bill ${DateFormat('d MMM').format(g.lastBill!)}'}';
-    final dir = g.net.isPositive ? MoneyDirection.get : (g.net.isNegative ? MoneyDirection.owe : MoneyDirection.neutral);
+    final sub =
+        '${g.people} people · ${g.lastBill == null ? 'no bills yet' : 'last bill ${DateFormat('d MMM').format(g.lastBill!)}'}';
+    final dir = g.net.isPositive
+        ? MoneyDirection.get
+        : (g.net.isNegative ? MoneyDirection.owe : MoneyDirection.neutral);
     final word = switch (dir) {
       MoneyDirection.get => "You'll get",
       MoneyDirection.owe => 'You owe',
@@ -103,21 +106,51 @@ class _GroupTile extends ConsumerWidget {
           onTap: onTap,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: Ld.space4, vertical: Ld.space3),
-            child: Row(children: <Widget>[
-              GroupIcon(kind: g.iconKind, value: g.iconValue),
-              const SizedBox(width: Ld.space3),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: <Widget>[
-                  Text(g.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: LdType.rowTitle.copyWith(color: c.text)),
-                  Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: LdType.caption.copyWith(color: c.textSecondary)),
-                ]),
-              ),
-              const SizedBox(width: Ld.space3),
-              Column(crossAxisAlignment: CrossAxisAlignment.end, children: <Widget>[
-                AmountText(g.net.abs(), style: LdType.amount, direction: dir, showSign: !g.net.isZero, colorAmount: true),
-                Text(word, style: LdType.micro.copyWith(color: color)),
-              ]),
-            ]),
+            child: Row(
+              children: <Widget>[
+                GroupIcon(kind: g.iconKind, value: g.iconValue),
+                const SizedBox(width: Ld.space3),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        g.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: LdType.rowTitle.copyWith(color: c.text),
+                      ),
+                      Text(
+                        sub,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: LdType.caption.copyWith(color: c.textSecondary),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: Ld.space3),
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: <Widget>[
+                        AmountText(
+                          g.net.abs(),
+                          style: LdType.amount,
+                          direction: dir,
+                          showSign: !g.net.isZero,
+                          colorAmount: true,
+                        ),
+                        Text(word, style: LdType.micro.copyWith(color: color)),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

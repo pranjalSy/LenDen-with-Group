@@ -177,7 +177,13 @@ class MonthSummary extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
         Text(word, style: LdType.caption.copyWith(color: color)),
-        AmountText(m, style: LdType.caption, direction: d, colorAmount: true),
+        // Big amounts with large text shrink to fit rather than overflow.
+        Flexible(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: AmountText(m, style: LdType.caption, direction: d, colorAmount: true),
+          ),
+        ),
       ],
     );
     // Wraps to a second line when amounts or the font size get big. Its own
@@ -262,23 +268,32 @@ class _DayHeader extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(Ld.space1, Ld.space4, Ld.space1, Ld.space2),
       child: Row(
         children: <Widget>[
-          Semantics(
-            container: true,
-            header: true,
-            child: Text(label, style: LdType.label.copyWith(color: c.textSecondary)),
+          Expanded(
+            child: Semantics(
+              container: true,
+              header: true,
+              child: Text(label,
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: LdType.label.copyWith(color: c.textSecondary)),
+            ),
           ),
-          const Spacer(),
+          const SizedBox(width: Ld.space2),
           if (normal.isEmpty)
             Text('Settled', style: LdType.caption.copyWith(color: c.textSecondary))
           else
-            AmountText(
-              net.abs(),
-              style: LdType.caption,
-              direction: net.isNegative
-                  ? MoneyDirection.owe
-                  : (net.isZero ? MoneyDirection.neutral : MoneyDirection.get),
-              showSign: true,
-              colorAmount: true,
+            Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerRight,
+                child: AmountText(
+                  net.abs(),
+                  style: LdType.caption,
+                  direction: net.isNegative
+                      ? MoneyDirection.owe
+                      : (net.isZero ? MoneyDirection.neutral : MoneyDirection.get),
+                  showSign: true,
+                  colorAmount: true,
+                ),
+              ),
             ),
         ],
       ),
@@ -381,14 +396,26 @@ class EntryTile extends ConsumerWidget {
                                 ),
                               if (sub != null && tag != null)
                                 Text(' · ', style: LdType.caption.copyWith(color: c.textSecondary)),
-                              if (tag != null) _Tag(tag),
+                              if (tag != null) Flexible(child: _Tag(tag)),
                             ],
                           ),
                       ],
                     ),
                   ),
                   const SizedBox(width: Ld.space3),
-                  AmountText(e.amount, style: LdType.amount, direction: dir, showSign: !settle, colorAmount: true),
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerRight,
+                      child: AmountText(
+                        e.amount,
+                        style: LdType.amount,
+                        direction: dir,
+                        showSign: !settle,
+                        colorAmount: true,
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -410,7 +437,8 @@ class _Tag extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
       decoration: BoxDecoration(color: c.surface3, borderRadius: BorderRadius.circular(6)),
-      child: Text(text, style: LdType.micro.copyWith(color: c.textSecondary)),
+      child: Text(text,
+          maxLines: 1, overflow: TextOverflow.ellipsis, style: LdType.micro.copyWith(color: c.textSecondary)),
     );
   }
 }
