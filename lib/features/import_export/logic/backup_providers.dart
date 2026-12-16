@@ -17,6 +17,9 @@ abstract interface class BackupFiles {
   /// share sheet for it.
   Future<void> share(String name, String text, String mime);
 
+  /// The same for binary files (PDF).
+  Future<void> shareBytes(String name, List<int> bytes, String mime);
+
   /// Lets the user pick a CSV; returns its text, or null if they backed out.
   /// Throws [BackupFileError] when the file can't be used.
   Future<String?> pickCsv();
@@ -37,6 +40,14 @@ class DeviceBackupFiles implements BackupFiles {
     final dir = await getTemporaryDirectory();
     final file = File(p.join(dir.path, name));
     await file.writeAsString(text, flush: true);
+    await SharePlus.instance.share(ShareParams(files: <XFile>[XFile(file.path, mimeType: mime)], fileNameOverrides: <String>[name]));
+  }
+
+  @override
+  Future<void> shareBytes(String name, List<int> bytes, String mime) async {
+    final dir = await getTemporaryDirectory();
+    final file = File(p.join(dir.path, name));
+    await file.writeAsBytes(bytes, flush: true);
     await SharePlus.instance.share(ShareParams(files: <XFile>[XFile(file.path, mimeType: mime)], fileNameOverrides: <String>[name]));
   }
 

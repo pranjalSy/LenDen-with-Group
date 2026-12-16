@@ -14,6 +14,7 @@ import '../../../shared/widgets/step_frame.dart';
 import '../../lenden/data/lenden_repository.dart';
 import '../../lenden/logic/entry_actions.dart';
 import '../../lenden/logic/lenden_providers.dart';
+import '../../import_export/ui/pdf_export.dart';
 import '../../lenden/ui/period_sheet.dart';
 import '../../lenden/ui/settle_sheet.dart';
 
@@ -33,7 +34,7 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
 
   void _addEntry(String id) => context.push('/entry/new?kind=gave&personId=$id');
 
-  /// The ⋯ menu: for now, Delete friend.
+  /// The ⋯ menu: Export PDF, Delete friend.
   Future<void> _more(Friend f) async {
     final c = context.ld;
     final pick = await showModalBottomSheet<String>(
@@ -46,6 +47,11 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
         padding: const EdgeInsets.symmetric(vertical: Ld.space4),
         child: Column(mainAxisSize: MainAxisSize.min, children: <Widget>[
           ListTile(
+            leading: Icon(Icons.picture_as_pdf_rounded, color: c.text),
+            title: Text('Export PDF', style: LdType.rowTitle.copyWith(color: c.text)),
+            onTap: () => Navigator.pop(context, 'pdf'),
+          ),
+          ListTile(
             leading: Icon(Icons.delete_rounded, color: c.danger),
             title: Text('Delete ${f.firstName}', style: LdType.rowTitle.copyWith(color: c.danger)),
             onTap: () => Navigator.pop(context, 'delete'),
@@ -54,6 +60,7 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
       ),
     );
     if (pick == 'delete' && mounted) await _delete(f);
+    if (pick == 'pdf' && mounted) await exportPdf(context, ref, personId: f.id);
   }
 
   /// Asks first (with a warning when money is still open), then deletes the

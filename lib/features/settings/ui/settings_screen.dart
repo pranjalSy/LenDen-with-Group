@@ -14,6 +14,7 @@ import '../../../shared/widgets/text_dialog.dart';
 import '../../contacts/data/phone_contacts.dart';
 import '../../contacts/logic/contacts_providers.dart';
 import '../../import_export/ui/import_screen.dart';
+import '../../import_export/ui/pdf_export.dart';
 
 /// The app version shown at the bottom (pubspec.yaml).
 const String kAppVersion = '1.0.0';
@@ -223,7 +224,13 @@ class SettingsScreen extends ConsumerWidget {
                 onTap: () => exportBackup(context, ref),
               ),
               _divider(c),
-              _Row(icon: Icons.download_rounded, label: 'Import CSV', onTap: () => startImport(context, ref)),
+              _Row(
+              icon: Icons.picture_as_pdf_rounded,
+              label: 'Export PDF report',
+              onTap: () => choosePdfExport(context, ref),
+            ),
+            _divider(c),
+            _Row(icon: Icons.download_rounded, label: 'Import CSV', onTap: () => startImport(context, ref)),
               _divider(c),
               _Row(
                 icon: Icons.contacts_rounded,

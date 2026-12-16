@@ -78,6 +78,11 @@ class FakeBackupFiles implements BackupFiles {
   @override
   Future<void> share(String name, String text, String mime) async => shared.add((name, text));
 
+  final List<(String name, List<int> bytes)> sharedBytes = <(String, List<int>)>[];
+
+  @override
+  Future<void> shareBytes(String name, List<int> bytes, String mime) async => sharedBytes.add((name, bytes));
+
   @override
   Future<String?> pickCsv() async => toPick;
 }

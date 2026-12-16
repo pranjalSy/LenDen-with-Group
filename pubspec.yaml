@@ -75,6 +75,11 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
+  # Roboto (Apache 2.0, from the Flutter SDK) for PDF reports: the PDF
+  # default fonts have no ₹. Licence in assets/fonts/pdf/LICENSE.txt.
+  assets:
+    - assets/fonts/pdf/
+
   # To add assets to your application, add an assets section, like this:
   # assets:
   #   - images/a_dot_burr.jpeg

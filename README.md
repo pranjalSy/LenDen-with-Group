@@ -73,7 +73,8 @@ Each feature later gets `data/`, `logic/` and `ui/` folders (see the build plan)
 - Settings tab (screen 12): profile name (pencil), Security (Change PIN, fingerprint switch, Security question), Appearance (Theme), Money (Currency, Number format, Week starts on), Data (Contacts access), and Delete all data in red.
 - `/settings/pin`, `/settings/question`, `/settings/delete` first ask for the current PIN (`ConfirmPinView`, same 5-tries wait as the lock). Delete all data then asks twice and resets the app.
 - CSV backup (`features/import_export`): Export CSV warns that the file isn't encrypted, then shares `lenden-backup-YYYY-MM-DD.csv` (UTF-8 with BOM, TRD v1 plus title, phone, icon_kind, icon_value). Import CSV picks a file (max 10 MB), lists bad lines (nothing written), or previews a Merge (same → skip, changed → your choice, new → add, no id and same friend/day/amount → maybe duplicate) or Replace all; both run in one transaction. Hand-made CSVs with only record_type, person_name, type, amount and date work.
-- Not yet: PDF export, Glass level.
+- PDF report (`import_export/data/pdf_report.dart`): A4, LenDen, your name, date and currency, a summary of every friend's balance with totals, then each friend's entries, newest first. From Settings › Export PDF report (all friends or one) or a friend's ⋯ menu. Roboto from the Flutter SDK (Apache 2.0, has ₹) is bundled in `assets/fonts/pdf/`.
+- Not yet: Glass level.
 
 ## Logo and icons
 
