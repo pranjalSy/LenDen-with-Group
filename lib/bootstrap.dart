@@ -16,6 +16,8 @@ import 'core/security/secret_store.dart';
 import 'core/settings/app_settings.dart';
 import 'features/ads/ads.dart';
 import 'features/lock/logic/lock_logic.dart';
+import 'features/online/network.dart';
+import 'features/online/online_providers.dart';
 
 /// Opens the encrypted database, reads the settings, then starts the app.
 /// "Reset app" closes everything, deletes it, and runs this again.
@@ -144,6 +146,7 @@ class _BootstrapState extends State<Bootstrap> with SingleTickerProviderStateMix
         solidGlassProvider.overrideWithValue(b.solidGlass),
         revealedProvider.overrideWithValue(_revealed),
         adsEnabledProvider.overrideWithValue(true),
+        networkSourceProvider.overrideWithValue(const DeviceNetwork()),
         appResetProvider.overrideWithValue(() => _reset(b.db)),
       ],
       child: const LenDenApp(),

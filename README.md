@@ -1,8 +1,8 @@
 # LenDen
 
 Android app for personal udhaar (money lent to and borrowed from
-friends) and group bill splits. Flutter, Android only. Everything works offline;
-the internet is used only for ads.
+friends) and group bill splits. Flutter, Android only. Entries stay on the phone;
+the internet is used only for ads, and the app asks for it (see "Internet").
 
 - PRD and build plan: https://claude.ai/artifact/1vrkT3YtSSwun7U5UMYNK5
 - TRD: https://claude.ai/artifact/7bEHGmpPoFWDGRZLgUDw7G
@@ -104,7 +104,8 @@ python tool/gen_tokens.py
 ## Android
 
 - Package id `com.lenden.app`, minSdk 24.
-- `INTERNET` is only for ads.
+- `INTERNET` is only for ads and for checking that there is internet.
+- Internet: after the PIN, the app can't be used without it (`lib/features/online`). A popup covers everything until Android reports working internet, then goes by itself; the PIN, onboarding and the database need none.
 - `allowBackup=false` and data-extraction rules exclude everything.
 - Back: closes the keyboard, then the + menu, then goes from a tab to Home; on Home
   a second press within 2 seconds leaves the app (`app_shell.dart`).

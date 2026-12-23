@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../online/online_providers.dart';
 
 /// The banner's AdMob unit. Google's test unit unless the build passes
 /// `--dart-define=ADMOB_BANNER_ID=...` (the App ID is in build.gradle.kts).
@@ -22,6 +23,8 @@ final adsEnabledProvider = Provider<bool>((ref) => false);
 /// that is built, so it never slows down opening or unlocking the app.
 final adsReadyProvider = FutureProvider<bool>((ref) async {
   if (!ref.watch(adsEnabledProvider)) return false;
+  // Asked again when the internet comes back.
+  if (!ref.watch(onlineProvider)) return false;
   try {
     final asked = Completer<void>();
     ConsentInformation.instance.requestConsentInfoUpdate(
@@ -103,6 +106,10 @@ class _AdBannerState extends ConsumerState<AdBanner> with AutomaticKeepAliveClie
   Widget build(BuildContext context) {
     super.build(context);
     final ready = ref.watch(adsReadyProvider).value ?? false;
+    // One that failed for want of internet gets another go.
+    ref.listen(onlineProvider, (_, on) {
+      if (on && _ad == null) setState(() => _asked = false);
+    });
     return LayoutBuilder(
       builder: (context, box) {
         if (ready && !_asked) {

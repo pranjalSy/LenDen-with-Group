@@ -8,6 +8,8 @@ import 'core/security/security_providers.dart';
 import 'core/settings/app_settings.dart';
 import 'core/theme/app_theme.dart';
 import 'features/lock/logic/lock_logic.dart';
+import 'features/online/offline_gate.dart';
+import 'features/online/online_providers.dart';
 
 class LenDenApp extends ConsumerStatefulWidget {
   const LenDenApp({super.key});
@@ -19,6 +21,7 @@ class LenDenApp extends ConsumerStatefulWidget {
 class _LenDenAppState extends ConsumerState<LenDenApp> {
   final ValueNotifier<int> _refresh = ValueNotifier<int>(0);
   late final GoRouter _router;
+  late final BackButtonDispatcher _back;
   late final AppLifecycleListener _life;
 
   @override
@@ -36,6 +39,7 @@ class _LenDenAppState extends ConsumerState<LenDenApp> {
         pinResetAllowed: ref.read(pinResetGateProvider),
       ),
     );
+    _back = OfflineBackDispatcher(() => ref.read(offlineBlockProvider));
     _life = AppLifecycleListener(onStateChange: (s) => ref.read(lockProvider.notifier).onLifecycle(s));
   }
 
@@ -56,7 +60,11 @@ class _LenDenAppState extends ConsumerState<LenDenApp> {
       theme: buildLdTheme(Brightness.light),
       darkTheme: buildLdTheme(Brightness.dark),
       themeMode: mode,
-      routerConfig: _router,
+      routerDelegate: _router.routerDelegate,
+      routeInformationParser: _router.routeInformationParser,
+      routeInformationProvider: _router.routeInformationProvider,
+      backButtonDispatcher: _back,
+      builder: (context, child) => OfflineGate(child: child!),
       // Always ask the app about back. Left to itself, Flutter tells Android
       // after a tab change that nothing here handles back (the tab's own
       // navigator has one page), and one press then closes the app before
