@@ -183,7 +183,8 @@ class _ChangeQuestionScreenState extends ConsumerState<ChangeQuestionScreen> {
       onDone: (question, answer) async {
         await ref.read(authServiceProvider).setAnswer(answer);
         await ref.read(appSettingsProvider.notifier).setSecurityQuestion(question);
-        if (!context.mounted) return;
+      },
+      onSaved: () {
         _snack(context, 'Security question changed');
         context.pop();
       },

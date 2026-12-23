@@ -4,11 +4,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/feel.dart';
+import '../../../core/period.dart';
+import '../../../core/reveal.dart';
 import '../../../core/security/auth_service.dart';
 import '../../../core/security/security_providers.dart';
 import '../../../core/settings/app_settings.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../shared/widgets/enter_up.dart';
 import '../../../shared/widgets/pin_pad.dart';
+import '../../../core/db/db_providers.dart';
+import '../../lenden/logic/lenden_providers.dart';
 import '../logic/lock_logic.dart';
 
 /// Opens LenDen with the fingerprint or the 4-digit PIN.
@@ -36,6 +42,19 @@ class _LockScreenState extends ConsumerState<LockScreen> {
     _init();
   }
 
+  /// What Home shows first, read once the user is let in and while the tick
+  /// plays, so Home opens with its totals instead of filling them in late.
+  final List<ProviderSubscription<Object?>> _ahead = <ProviderSubscription<Object?>>[];
+
+  void _readAhead() {
+    if (_ahead.isNotEmpty) return;
+    final box = ProviderScope.containerOf(context, listen: false);
+    final month = Period.month(ref.read(clockProvider)());
+    _ahead
+      ..add(box.listen(homeTotalsProvider, (_, _) {}))
+      ..add(box.listen(periodEntriesProvider((period: month, personId: null)), (_, _) {}));
+  }
+
   Future<void> _init() async {
     final until = await ref.read(authServiceProvider).pinLockedUntil();
     if (until != null) _startWait(until);
@@ -50,6 +69,9 @@ class _LockScreenState extends ConsumerState<LockScreen> {
   @override
   void dispose() {
     _tick?.cancel();
+    for (final s in _ahead) {
+      s.close();
+    }
     super.dispose();
   }
 
@@ -72,7 +94,10 @@ class _LockScreenState extends ConsumerState<LockScreen> {
 
   Future<void> _finger() async {
     final ok = await ref.read(biometricsProvider).authenticate('Unlock LenDen');
-    if (ok && mounted) ref.read(lockProvider.notifier).unlock();
+    if (!ok || !mounted) return;
+    Feel.unlocked();
+    _readAhead();
+    ref.read(lockProvider.notifier).unlock();
   }
 
   Future<void> _check(String pin) async {
@@ -82,6 +107,7 @@ class _LockScreenState extends ConsumerState<LockScreen> {
     setState(() => _checking = false);
     switch (r) {
       case CheckOk():
+        _readAhead();
         setState(() => _accepted = true);
       case CheckWrong(:final triesLeft):
         setState(() => _message = triesLeft == 1 ? 'Wrong PIN. 1 try left.' : 'Wrong PIN. $triesLeft tries left.');
@@ -97,6 +123,13 @@ class _LockScreenState extends ConsumerState<LockScreen> {
     final c = context.ld;
     final name = ref.watch(appSettingsProvider.select((s) => s.userName));
     final waiting = _lockedUntil != null;
+    // The screen comes in from top to bottom as the splash leaves.
+    final revealed = ref.watch(revealedProvider);
+    Widget enter(int step, Widget child) => EnterUp(
+      when: revealed,
+      delay: Duration(milliseconds: 60 + 55 * step),
+      child: child,
+    );
     final left = waiting ? _lockedUntil!.difference(ref.read(clockProvider)()) : Duration.zero;
     final status = waiting ? 'Too many wrong tries. Try again in ${formatWait(left)}.' : _message;
     return Scaffold(
@@ -109,53 +142,82 @@ class _LockScreenState extends ConsumerState<LockScreen> {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: <Widget>[
                   const SizedBox(height: Ld.space6),
-                  Icon(Icons.lock_rounded, size: 28, color: c.brand),
+                  enter(1, Icon(Icons.lock_rounded, size: 28, color: c.brand)),
                   const SizedBox(height: Ld.space3),
-                  Semantics(
-                    header: true,
-                    child: Text(
-                      name.isEmpty ? 'Welcome back' : 'Welcome back, $name',
-                      textAlign: TextAlign.center,
-                      style: LdType.headline.copyWith(color: c.text),
+                  enter(
+                    2,
+                    Semantics(
+                      header: true,
+                      child: Text(
+                        name.isEmpty ? 'Welcome back' : 'Welcome back, $name',
+                        textAlign: TextAlign.center,
+                        style: LdType.headline.copyWith(color: c.text),
+                      ),
                     ),
                   ),
-                  SizedBox(
-                    height: 44,
-                    child: Center(
-                      child: status == null
-                          ? Text('Enter your PIN', style: LdType.caption.copyWith(color: c.textSecondary))
-                          : Semantics(
-                              liveRegion: true,
-                              child: Text(status, textAlign: TextAlign.center, style: LdType.caption.copyWith(color: c.danger)),
-                            ),
+                  enter(
+                    3,
+                    SizedBox(
+                      height: 44,
+                      child: Center(
+                        child: status == null
+                            ? Text('Enter your PIN', style: LdType.caption.copyWith(color: c.textSecondary))
+                            : Semantics(
+                                liveRegion: true,
+                                child: Text(
+                                  status,
+                                  textAlign: TextAlign.center,
+                                  style: LdType.caption.copyWith(color: c.danger),
+                                ),
+                              ),
+                      ),
                     ),
                   ),
-                  PinPad(
-                    key: _pad,
-                    enabled: !waiting && !_checking && !_accepted,
-                    busy: _checking,
-                    done: _accepted,
-                    onDone: () => ref.read(lockProvider.notifier).unlock(),
-                    onCompleted: _check,
-                    leadingIcon: _fingerReady ? Icons.fingerprint_rounded : null,
-                    leadingLabel: 'Use fingerprint',
-                    onLeading: waiting ? null : _finger,
+                  enter(
+                    4,
+                    PinPad(
+                      key: _pad,
+                      enabled: !waiting && !_checking && !_accepted,
+                      busy: _checking,
+                      done: _accepted,
+                      onDone: () => ref.read(lockProvider.notifier).unlock(),
+                      onCompleted: _check,
+                      leadingIcon: _fingerReady ? Icons.fingerprint_rounded : null,
+                      leadingLabel: 'Use fingerprint',
+                      onLeading: waiting ? null : _finger,
+                    ),
                   ),
                   const SizedBox(height: Ld.space4),
-                  TextButton(
-                    onPressed: () => context.push('/lock/forgot'),
-                    style: TextButton.styleFrom(foregroundColor: c.brand, textStyle: LdType.label, minimumSize: const Size(48, 48)),
-                    child: const Text('Forgot PIN?'),
+                  enter(
+                    6,
+                    TextButton(
+                      onPressed: () => context.push('/lock/forgot'),
+                      style: TextButton.styleFrom(
+                        foregroundColor: c.brand,
+                        textStyle: LdType.label,
+                        minimumSize: const Size(48, 48),
+                      ),
+                      child: const Text('Forgot PIN?'),
+                    ),
                   ),
                   const SizedBox(height: Ld.space2),
-                  Row(mainAxisSize: MainAxisSize.min, children: <Widget>[
-                    Icon(Icons.lock_outline_rounded, size: 14, color: c.textSecondary),
-                    const SizedBox(width: Ld.space1),
-                    Flexible(
-                      child: Text('Stored only on this phone',
-                          textAlign: TextAlign.center, style: LdType.caption.copyWith(color: c.textSecondary)),
+                  enter(
+                    7,
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        Icon(Icons.lock_outline_rounded, size: 14, color: c.textSecondary),
+                        const SizedBox(width: Ld.space1),
+                        Flexible(
+                          child: Text(
+                            'Stored only on this phone',
+                            textAlign: TextAlign.center,
+                            style: LdType.caption.copyWith(color: c.textSecondary),
+                          ),
+                        ),
+                      ],
                     ),
-                  ]),
+                  ),
                   const SizedBox(height: Ld.space6),
                 ],
               ),

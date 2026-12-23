@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/feel.dart';
 import '../../core/money/money.dart';
 import '../../core/settings/app_settings.dart';
 import '../../core/theme/app_theme.dart';
@@ -23,6 +24,7 @@ class AmountText extends ConsumerStatefulWidget {
     this.colorAmount = false,
     this.smallSymbol = false,
     this.roll = false,
+    this.arrive,
   });
 
   final Money money;
@@ -44,8 +46,16 @@ class AmountText extends ConsumerStatefulWidget {
   /// whose widgets get reused for other entries.
   final bool roll;
 
+  /// The first time an amount is seen (Home, after unlocking): false keeps its
+  /// place empty, and once it turns true the digits roll in from below, one
+  /// after another. Null shows it at once.
+  final bool? arrive;
+
   /// How long one digit takes to roll.
   static const Duration rollDuration = Duration(milliseconds: 280);
+
+  /// How long all digits take to [arrive].
+  static const Duration arriveDuration = Duration(milliseconds: 760);
 
   @override
   ConsumerState<AmountText> createState() => _AmountTextState();
@@ -65,10 +75,34 @@ class _AmountTextState extends ConsumerState<AmountText> with SingleTickerProvid
   // longer be looked up.
   late final AnimationController _roll;
 
+  /// Still waiting for [AmountText.arrive]; then, while the digits come in.
+  late bool _hidden = widget.arrive != null;
+  bool _arriving = false;
+
   @override
   void initState() {
     super.initState();
     _roll = AnimationController(vsync: this, duration: AmountText.rollDuration);
+  }
+
+  void _maybeArrive() {
+    if (!_hidden || widget.arrive != true) return;
+    _hidden = false;
+    _shown = widget.money;
+    if (MediaQuery.disableAnimationsOf(context)) return;
+    _arriving = true;
+    _roll.duration = AmountText.arriveDuration;
+    _roll.forward(from: 0).whenComplete(() {
+      if (!mounted || !_arriving) return;
+      _endArrival();
+      // The big one coming to rest can be felt, softly.
+      if (widget.style.fontSize == LdType.hero.fontSize) Feel.tick();
+    });
+  }
+
+  void _endArrival() {
+    _arriving = false;
+    _roll.duration = AmountText.rollDuration;
   }
 
   /// This page's route and the routes that hold it in outer navigators (Home
@@ -83,6 +117,7 @@ class _AmountTextState extends ConsumerState<AmountText> with SingleTickerProvid
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _maybeArrive();
     if (!widget.roll) return;
     _findRoutes();
     // Told of every push and pop, so a change that waited behind a form rolls
@@ -115,7 +150,8 @@ class _AmountTextState extends ConsumerState<AmountText> with SingleTickerProvid
   @override
   void didUpdateWidget(AmountText old) {
     super.didUpdateWidget(old);
-    if (!widget.roll) {
+    _maybeArrive();
+    if (!widget.roll || _hidden) {
       _shown = widget.money;
     } else {
       _maybeReveal();
@@ -126,7 +162,7 @@ class _AmountTextState extends ConsumerState<AmountText> with SingleTickerProvid
   /// is seen; after a short beat, so a page coming back from behind a form
   /// has faded in first.
   void _maybeReveal() {
-    if (!mounted || !widget.roll || widget.money == _shown) return;
+    if (!mounted || !widget.roll || _hidden || widget.money == _shown) return;
     _findRoutes();
     if (!_visible) return;
     final wait = _routes.length > 1 || _reveal != null ? const Duration(milliseconds: 260) : Duration.zero;
@@ -137,6 +173,7 @@ class _AmountTextState extends ConsumerState<AmountText> with SingleTickerProvid
       setState(() {
         _from = _shown;
         _shown = widget.money;
+        _endArrival();
       });
       if (MediaQuery.disableAnimationsOf(context)) {
         _roll.value = 1;
@@ -193,17 +230,19 @@ class _AmountTextState extends ConsumerState<AmountText> with SingleTickerProvid
             animation: _roll,
             builder: (context, _) {
               // At rest: one text run, so the digits keep the font's own spacing.
+              if (_hidden) return Opacity(opacity: 0, child: plain(money));
               if (!_roll.isAnimating) return plain(money);
               return _Rolling(
                 sign: sign,
                 signStyle: base.copyWith(color: dirColor),
                 symbol: f.symbol,
                 symbolStyle: symbolStyle,
-                from: f.number(_from),
+                from: _arriving ? '' : f.number(_from),
                 to: f.number(_shown),
                 style: base,
-                up: _shown.compareTo(_from) >= 0,
-                t: Curves.easeOutCubic.transform(_roll.value),
+                up: _arriving || _shown.compareTo(_from) >= 0,
+                t: _roll.value,
+                oneByOne: _arriving,
               );
             },
           );
@@ -225,6 +264,7 @@ class _Rolling extends StatelessWidget {
     required this.style,
     required this.up,
     required this.t,
+    this.oneByOne = false,
   });
 
   final String sign;
@@ -236,6 +276,17 @@ class _Rolling extends StatelessWidget {
   final TextStyle style;
   final bool up;
   final double t;
+
+  /// Each digit starts a little after the one on its left.
+  final bool oneByOne;
+
+  /// How far digit [i] of [n] has come, 0 to 1.
+  double _at(int i, int n) {
+    if (!oneByOne) return Curves.easeOutCubic.transform(t);
+    const span = 0.55;
+    final start = n < 2 ? 0.0 : (1 - span) * i / (n - 1);
+    return Curves.easeOutCubic.transform(((t - start) / span).clamp(0.0, 1.0));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -252,13 +303,14 @@ class _Rolling extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.baseline,
         textBaseline: TextBaseline.alphabetic,
         children: <Widget>[
-          if (sign.isNotEmpty) Text(sign, style: signStyle),
-          Text(symbol, style: symbolStyle),
+          if (sign.isNotEmpty) Opacity(opacity: oneByOne ? _at(0, n) : 1, child: Text(sign, style: signStyle)),
+          Opacity(opacity: oneByOne ? _at(0, n) : 1, child: Text(symbol, style: symbolStyle)),
           for (var i = 0; i < n; i++)
             () {
               final j = a.length - n + i;
               final old = j >= 0 ? a[j] : null;
               if (old == b[i]) return ch(b[i]);
+              final t = _at(i, n);
               return ClipRect(
                 child: Stack(
                   alignment: Alignment.centerRight,

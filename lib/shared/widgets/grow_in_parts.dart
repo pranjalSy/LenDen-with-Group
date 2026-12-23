@@ -16,7 +16,7 @@ mixin GrowInParts<T extends StatefulWidget> on State<T> {
   /// Pieces after which the whole screen is shown.
   int get allParts;
 
-  /// How long after Home to begin, so tabs take turns.
+  /// How long after it is put behind Home to begin.
   Duration get growDelay;
 
   bool started = false;

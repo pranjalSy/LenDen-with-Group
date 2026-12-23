@@ -11,6 +11,7 @@ import 'shared/widgets/splash_view.dart';
 import 'core/db/database.dart';
 import 'core/db/db_connection.dart';
 import 'core/db/db_providers.dart';
+import 'core/reveal.dart';
 import 'core/security/secret_store.dart';
 import 'core/settings/app_settings.dart';
 import 'features/ads/ads.dart';
@@ -32,13 +33,48 @@ class _Booted {
   final bool solidGlass;
 }
 
-class _BootstrapState extends State<Bootstrap> {
-  late Future<_Booted> _boot = _load();
+class _BootstrapState extends State<Bootstrap> with SingleTickerProviderStateMixin {
+  /// Null while the database opens.
+  _Booted? _booted;
+
+  /// The splash on its way out, over the first screen; gone at the end.
+  late final AnimationController _leave;
+  bool _splash = true;
+  final ValueNotifier<bool> _revealed = ValueNotifier<bool>(false);
   Key _scopeKey = UniqueKey();
 
   /// The splash stays at least this long, so it reads as a splash and not
   /// a flicker; opening the database usually takes less.
   static const Duration minSplash = Duration(milliseconds: 800);
+
+  @override
+  void initState() {
+    super.initState();
+    _leave = AnimationController(vsync: this, duration: const Duration(milliseconds: 560));
+    _start();
+  }
+
+  @override
+  void dispose() {
+    _leave.dispose();
+    _revealed.dispose();
+    super.dispose();
+  }
+
+  Future<void> _start() async {
+    final b = await _load();
+    if (!mounted) return;
+    setState(() => _booted = b);
+    // The first screen is built behind the still splash; that is the heavy
+    // part, so only then does anything move.
+    for (var i = 0; i < 3; i++) {
+      await WidgetsBinding.instance.endOfFrame;
+    }
+    if (!mounted) return;
+    _revealed.value = true;
+    if (!WidgetsBinding.instance.platformDispatcher.accessibilityFeatures.disableAnimations) await _leave.forward();
+    if (mounted) setState(() => _splash = false);
+  }
 
   static Future<_Booted> _load() async {
     final shown = Future<void>.delayed(minSplash);
@@ -70,25 +106,32 @@ class _BootstrapState extends State<Bootstrap> {
     }
     await const SecureSecretStore().deleteAll();
     if (!mounted) return;
+    _leave.value = 0;
+    _revealed.value = false;
     setState(() {
-      _boot = _load();
+      _booted = null;
+      _splash = true;
       _scopeKey = UniqueKey();
     });
+    await _start();
   }
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<_Booted>(
-      future: _boot,
-      builder: (context, snap) {
-        final b = snap.data;
-        // The same picture as Android's splash while the database opens, then
-        // a short fade into the app.
-        return AnimatedSwitcher(
-          duration: const Duration(milliseconds: 280),
-          child: b == null ? const SplashView(key: ValueKey<String>('splash')) : _app(b),
-        );
-      },
+    final b = _booted;
+    // The same picture as Android's splash while the database opens, then it
+    // makes way for the app.
+    return Stack(
+      textDirection: TextDirection.ltr,
+      fit: StackFit.expand,
+      children: <Widget>[
+        if (b != null) _app(b),
+        if (_splash)
+          IgnorePointer(
+            key: const ValueKey<String>('splash'),
+            child: SplashView(leave: _leave, toLock: b?.settings.onboardingDone ?? false),
+          ),
+      ],
     );
   }
 
@@ -99,6 +142,7 @@ class _BootstrapState extends State<Bootstrap> {
         databaseProvider.overrideWithValue(b.db),
         initialSettingsProvider.overrideWithValue(b.settings),
         solidGlassProvider.overrideWithValue(b.solidGlass),
+        revealedProvider.overrideWithValue(_revealed),
         adsEnabledProvider.overrideWithValue(true),
         appResetProvider.overrideWithValue(() => _reset(b.db)),
       ],

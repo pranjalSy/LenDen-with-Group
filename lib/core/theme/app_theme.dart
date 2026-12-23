@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -92,7 +93,10 @@ ThemeData buildLdTheme(Brightness brightness) {
     ),
     pageTransitionsTheme: const PageTransitionsTheme(
       builders: <TargetPlatform, PageTransitionsBuilder>{
-        TargetPlatform.android: FadeForwardsPageTransitionsBuilder(),
+        // iOS style: from the right over a page that drifts left, back with a
+        // swipe from the edge, full-screen forms from the bottom. Only moves
+        // pages, no fades, so it is light too.
+        TargetPlatform.android: CupertinoPageTransitionsBuilder(),
       },
     ),
   );

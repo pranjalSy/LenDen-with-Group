@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/feel.dart';
 import '../../core/dates.dart';
 import '../../core/money/money.dart';
 import '../../core/period.dart';
@@ -11,6 +11,9 @@ import '../../features/lenden/data/lenden_repository.dart';
 import '../../features/lenden/logic/lenden_providers.dart';
 import 'amount_text.dart';
 import 'ld_card.dart';
+import 'entry_motion.dart';
+import 'press_scale.dart';
+import 'rise_in.dart';
 import 'swipe_actions.dart';
 import 'amount_slot.dart';
 
@@ -147,10 +150,10 @@ class PeriodHeader extends StatelessWidget {
   void _swipe(DragEndDetails d) {
     final v = d.primaryVelocity ?? 0;
     if (v > 300) {
-      HapticFeedback.selectionClick();
+      Feel.tick();
       onChanged(period.shift(-1));
     } else if (v < -300 && period.canNext(now)) {
-      HapticFeedback.selectionClick();
+      Feel.tick();
       onChanged(period.shift(1));
     }
   }
@@ -225,39 +228,54 @@ class MonthSummary extends StatelessWidget {
 /// [ListView]'s children. As separate children only the tiles near the screen
 /// are built and laid out, so a month with hundreds of entries stays fast.
 /// With both [onEdit] and [onDelete], tiles swipe right to left for them.
+/// [motion] is the screen's state, which moves them (see [EntryMotion]).
 List<Widget> entryDayTiles({
-  required List<EntryItem> items,
+  required EntryMotion motion,
   required DateTime now,
   ValueChanged<EntryItem>? onTap,
   ValueChanged<EntryItem>? onEdit,
   ValueChanged<EntryItem>? onDelete,
 }) {
   final days = <String, List<EntryItem>>{};
-  for (final e in items) {
+  for (final e in motion.drawnEntries) {
     (days[e.row.date] ??= <EntryItem>[]).add(e);
   }
   Widget tile(EntryItem e) => EntryTile(item: e, onTap: onTap == null ? null : () => onTap(e));
   return <Widget>[
     for (final day in days.entries) ...<Widget>[
-      _DayHeader(
+      motion.placing(
+        day.value,
         key: ValueKey<String>('day-${day.key}'),
-        label: LdDates.dayLabel(LdDates.fromDb(day.key), now),
-        items: day.value,
+        child: motion.sliding(
+          _DayHeader(
+            label: LdDates.dayLabel(LdDates.fromDb(day.key), now),
+            items: day.value.every(motion.isClosing)
+                ? day.value
+                : day.value.where((e) => !motion.isClosing(e)).toList(),
+          ),
+        ),
       ),
       for (final e in day.value)
-        Padding(
+        motion.placing(
+          <EntryItem>[e],
           key: ValueKey<String>('entry-${e.id}'),
-          padding: const EdgeInsets.only(bottom: Ld.spaceTile),
-          child: onEdit != null && onDelete != null
-              ? SwipeActions(onEdit: () => onEdit(e), onDelete: () => onDelete(e), child: tile(e))
-              : tile(e),
+          child: motion.sliding(
+            Padding(
+              padding: const EdgeInsets.only(bottom: Ld.spaceTile),
+              child: RiseIn(
+                child: onEdit != null && onDelete != null
+                    ? SwipeActions(onEdit: () => onEdit(e), onDelete: () => onDelete(e), child: tile(e))
+                    : tile(e),
+              ),
+            ),
+          ),
         ),
     ],
   ];
 }
 
 class _DayHeader extends StatelessWidget {
-  const _DayHeader({super.key, required this.label, required this.items});
+  const _DayHeader({required this.label, required this.items});
 
   final String label;
   final List<EntryItem> items;
@@ -351,7 +369,8 @@ class EntryTile extends ConsumerWidget {
       label: label,
       onTap: onTap,
       excludeSemantics: true,
-      child: Material(
+      child: PressScale(
+        builder: (onPress) => Material(
         color: c.surface,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(Ld.radiusCard),
@@ -360,6 +379,7 @@ class EntryTile extends ConsumerWidget {
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
+          onHighlightChanged: onPress,
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: Ld.sizeRow),
             child: Padding(
@@ -427,6 +447,7 @@ class EntryTile extends ConsumerWidget {
               ),
             ),
           ),
+        ),
         ),
       ),
     );

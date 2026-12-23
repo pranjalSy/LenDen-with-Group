@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/feel.dart';
 import '../../../core/settings/app_settings.dart';
 import '../../../shared/widgets/swipe_actions.dart';
 import '../data/lenden_repository.dart';
@@ -28,6 +29,7 @@ Future<void> deleteEntryWithUndo(BuildContext context, WidgetRef ref, EntryItem 
   final amount = ref.read(moneyFormatterProvider).format(e.amount);
   final removed = await repo.deleteEntry(e.id);
   if (removed == null || !context.mounted) return;
+  Feel.deleted();
   final name = e.personName.split(' ').first;
   showUndoSnack(
     context,

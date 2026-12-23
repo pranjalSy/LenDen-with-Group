@@ -1,8 +1,8 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
+import '../../core/feel.dart';
 import '../../core/theme/app_theme.dart';
 import 'glass.dart';
 
@@ -67,7 +67,7 @@ class _GlassNavBarState extends State<GlassNavBar> with SingleTickerProviderStat
   }
 
   void _tap(int i) {
-    if (i != widget.index) HapticFeedback.selectionClick();
+    if (i != widget.index) Feel.tick();
     widget.onTap(i);
   }
 
@@ -275,7 +275,7 @@ class _PlusButton extends StatelessWidget {
       label: open ? 'Close menu' : 'Add',
       child: GestureDetector(
         onTap: () {
-          HapticFeedback.lightImpact();
+          open ? Feel.tick() : Feel.opened();
           onTap();
         },
         child: AnimatedContainer(

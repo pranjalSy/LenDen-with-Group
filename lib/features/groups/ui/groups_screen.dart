@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/router/open_page.dart';
 import '../../../core/money/money.dart';
 import '../../../core/settings/app_settings.dart';
 import '../../../core/theme/app_theme.dart';
@@ -10,6 +11,8 @@ import '../../ads/ads.dart';
 import '../../../shared/widgets/amount_text.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/ld_card.dart';
+import '../../../shared/widgets/press_scale.dart';
+import '../../../shared/widgets/rise_in.dart';
 import '../../../shared/widgets/screen_scaffold.dart';
 import '../data/groups_repository.dart';
 import '../logic/groups_providers.dart';
@@ -25,7 +28,8 @@ class GroupsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.ld;
     final fmt = ref.watch(moneyFormatterProvider);
-    final groups = ref.watch(groupsProvider).value ?? const <GroupSummary>[];
+    final read = ref.watch(groupsProvider);
+    final groups = read.value ?? const <GroupSummary>[];
     final all = groups.fold(Money.zero, (a, g) => a + g.net);
     void add() => context.push('/groups/new');
 
@@ -33,7 +37,8 @@ class GroupsScreen extends ConsumerWidget {
       title: 'Groups',
       trailing: LdIconButton(icon: Icons.group_add_rounded, label: 'New group', onTap: add),
       children: <Widget>[
-        if (groups.isEmpty)
+        // Only once they have been read: "No groups yet" used to blink up first.
+        if (groups.isEmpty && !read.isLoading)
           EmptyState(
             icon: Icons.groups_rounded,
             title: 'No groups yet',
@@ -45,7 +50,7 @@ class GroupsScreen extends ConsumerWidget {
               style: FilledButton.styleFrom(minimumSize: const Size(0, Ld.sizeControl)),
             ),
           )
-        else ...<Widget>[
+        else if (groups.isNotEmpty) ...<Widget>[
           Padding(
             padding: const EdgeInsets.fromLTRB(Ld.space1, Ld.space2, Ld.space1, Ld.space3),
             child: Text(
@@ -57,7 +62,7 @@ class GroupsScreen extends ConsumerWidget {
           for (final g in groups)
             Padding(
               padding: const EdgeInsets.only(bottom: Ld.spaceTile),
-              child: _GroupTile(group: g, onTap: () => context.push('/groups/${g.id}')),
+              child: RiseIn(child: _GroupTile(group: g, onTap: () => openGroup(context, g.id))),
             ),
           const AdBanner(),
         ],
@@ -98,7 +103,8 @@ class _GroupTile extends ConsumerWidget {
       label: '${g.name}, $sub, ${g.net.isZero ? word : '$word ${fmt.format(g.net.abs())}'}',
       onTap: onTap,
       excludeSemantics: true,
-      child: Material(
+      child: PressScale(
+        builder: (onPress) => Material(
         color: c.surface,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(Ld.radiusCard),
@@ -107,6 +113,7 @@ class _GroupTile extends ConsumerWidget {
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
+          onHighlightChanged: onPress,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: Ld.space4, vertical: Ld.space3),
             child: Row(
@@ -155,6 +162,7 @@ class _GroupTile extends ConsumerWidget {
               ],
             ),
           ),
+        ),
         ),
       ),
     );

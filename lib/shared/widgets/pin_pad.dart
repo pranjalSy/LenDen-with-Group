@@ -1,8 +1,8 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
+import '../../core/feel.dart';
 import '../../core/theme/app_theme.dart';
 
 /// Four dots and the app's own keypad. Calls [onCompleted] after 4 digits.
@@ -52,7 +52,8 @@ class PinPadState extends State<PinPad> with TickerProviderStateMixin {
   /// 0 = four dots, 1 = merged into one spinner in the middle.
   late final AnimationController _merge;
 
-  /// The success tick: pops in over the first 60%, then holds so it is seen.
+  /// The success tick pops in; then [PinPad.onDone]. It stays, standing still,
+  /// while the next screen is built.
   late final AnimationController _tick;
 
   @override
@@ -60,7 +61,7 @@ class PinPadState extends State<PinPad> with TickerProviderStateMixin {
     super.initState();
     _shake = AnimationController(vsync: this, duration: const Duration(milliseconds: 360));
     _merge = AnimationController(vsync: this, duration: const Duration(milliseconds: 240));
-    _tick = AnimationController(vsync: this, duration: const Duration(milliseconds: 520))
+    _tick = AnimationController(vsync: this, duration: const Duration(milliseconds: 340))
       ..addStatusListener((s) {
         if (s == AnimationStatus.completed && mounted) widget.onDone?.call();
       });
@@ -72,7 +73,7 @@ class PinPadState extends State<PinPad> with TickerProviderStateMixin {
     final old = oldWidget;
     final still = MediaQuery.disableAnimationsOf(context);
     if (widget.done && !old.done) {
-      HapticFeedback.lightImpact();
+      Feel.unlocked();
       _merge.value = 1;
       if (still) {
         // Reaching 1 calls onDone (the status listener), so only once; after
@@ -102,7 +103,7 @@ class PinPadState extends State<PinPad> with TickerProviderStateMixin {
   void clear({bool shake = false}) {
     setState(() => _digits = '');
     if (shake) {
-      HapticFeedback.heavyImpact();
+      Feel.wrong();
       if (!MediaQuery.disableAnimationsOf(context)) _shake.forward(from: 0);
     }
   }
@@ -117,7 +118,7 @@ class PinPadState extends State<PinPad> with TickerProviderStateMixin {
 
   void _add(String d) {
     if (!widget.enabled || _digits.length >= widget.length) return;
-    HapticFeedback.selectionClick();
+    Feel.key();
     setState(() => _digits += d);
     if (_digits.length == widget.length) {
       final pin = _digits;
@@ -130,7 +131,7 @@ class PinPadState extends State<PinPad> with TickerProviderStateMixin {
 
   void _back() {
     if (!widget.enabled || _digits.isEmpty) return;
-    HapticFeedback.selectionClick();
+    Feel.key();
     setState(() => _digits = _digits.substring(0, _digits.length - 1));
   }
 
@@ -178,7 +179,7 @@ class PinPadState extends State<PinPad> with TickerProviderStateMixin {
             ),
           if (widget.done)
             Transform.scale(
-              scale: Curves.easeOutBack.transform((t / 0.6).clamp(0.0, 1.0)),
+              scale: Curves.easeOutBack.transform(t),
               child: Container(
                 width: badge,
                 height: badge,

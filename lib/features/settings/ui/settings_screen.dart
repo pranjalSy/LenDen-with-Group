@@ -37,9 +37,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> with GrowInPart
   @override
   int get allParts => _pieces;
 
-  /// After Contacts, which more people open first.
   @override
-  Duration get growDelay => const Duration(milliseconds: 2500);
+  Duration get growDelay => const Duration(milliseconds: 100);
 
   Future<void> _editName(BuildContext context, WidgetRef ref, String current) async {
     final typed = await showTextDialog(context, title: 'Your name', action: 'Save', initial: current, hint: 'Aarav');

@@ -5,6 +5,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../feel.dart';
+import 'root_pages.dart';
+import '../../features/groups/logic/groups_providers.dart';
 import '../../features/lenden/ui/entry_form_screen.dart';
 import '../../shared/widgets/glass.dart';
 import '../../shared/widgets/glass_nav_bar.dart';
@@ -30,6 +33,29 @@ class AppShell extends ConsumerStatefulWidget {
 
 class _AppShellState extends ConsumerState<AppShell> with SingleTickerProviderStateMixin {
   bool _menuOpen = false;
+
+  /// The frame that opens the app builds only the tab, the next one the nav
+  /// bar, which slides in once Home is ready ([ScreenReady]). The + menu is
+  /// built later, or when opened.
+  bool _barBuilt = false;
+  bool _barIn = false;
+  bool _menuBuilt = false;
+  Timer? _menuLater;
+
+  /// The groups are read behind Home, so their tab opens with them.
+  ProviderSubscription<Object?>? _groups;
+
+  void _bringBar() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      setState(() => _barBuilt = true);
+    });
+    // Should Home take too long, the bar comes without it.
+    _menuLater = Timer(const Duration(milliseconds: 2400), () {
+      setState(() => _menuBuilt = _barIn = true);
+      _groups = ProviderScope.containerOf(context, listen: false).listen(groupsProvider, (_, _) {});
+    });
+  }
 
   /// Runs while a second back press leaves the app.
   Timer? _exit;
@@ -77,6 +103,7 @@ class _AppShellState extends ConsumerState<AppShell> with SingleTickerProviderSt
   @override
   void initState() {
     super.initState();
+    _bringBar();
     _menu = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 260),
@@ -95,6 +122,8 @@ class _AppShellState extends ConsumerState<AppShell> with SingleTickerProviderSt
   @override
   void dispose() {
     _exit?.cancel();
+    _menuLater?.cancel();
+    _groups?.close();
     for (final a in _items) {
       a.dispose();
     }
@@ -103,7 +132,10 @@ class _AppShellState extends ConsumerState<AppShell> with SingleTickerProviderSt
   }
 
   void _setMenu(bool open) {
-    setState(() => _menuOpen = open);
+    setState(() {
+      _menuOpen = open;
+      _menuBuilt = _menuBuilt || open;
+    });
     if (MediaQuery.disableAnimationsOf(context)) {
       _menu.value = open ? 1 : 0;
     } else if (open) {
@@ -152,68 +184,100 @@ class _AppShellState extends ConsumerState<AppShell> with SingleTickerProviderSt
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _back();
       },
-      child: Scaffold(
-        extendBody: true,
-        body: Stack(
-          children: <Widget>[
-            Positioned.fill(child: widget.shell),
-            // Soft scrim behind the + menu; tapping it closes the menu.
-            Positioned.fill(
-              child: IgnorePointer(
-                ignoring: !_menuOpen,
-                child: AnimatedOpacity(
-                  opacity: _menuOpen ? 1 : 0,
-                  duration: fast,
-                  child: GestureDetector(
-                    onTap: () => _setMenu(false),
-                    child: ColoredBox(color: c.scrim),
-                  ),
-                ),
-              ),
-            ),
-            Positioned(
-              right: 14,
-              bottom: 18 + bottom + Ld.sizeFab + 12,
-              child: IgnorePointer(
-                ignoring: !_menuOpen,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: <Widget>[
-                    _grow(2, _MenuItem(icon: Icons.call_split_rounded, label: 'Split a bill', color: c.text, onTap: () => _open(EntryKind.split))),
-                    const SizedBox(height: Ld.space2),
-                    // Arrows follow the money: took comes in (↙), gave goes out (↗).
-                    _grow(1, _MenuItem(icon: Icons.south_west_rounded, label: 'You took', color: c.owe, onTap: () => _open(EntryKind.took))),
-                    const SizedBox(height: Ld.space2),
-                    _grow(0, _MenuItem(icon: Icons.north_east_rounded, label: 'You gave', color: c.get, onTap: () => _open(EntryKind.gave))),
-                  ],
-                ),
-              ),
-            ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: IgnorePointer(
-                ignoring: keyboard,
-                child: AnimatedSlide(
-                  offset: keyboard ? const Offset(0, 1.5) : Offset.zero,
-                  duration: fast,
-                  curve: Curves.easeOutCubic,
+      child: NotificationListener<ScreenReady>(
+        onNotification: (_) {
+          if (!_barIn) setState(() => _barIn = true);
+          return false;
+        },
+        child: Scaffold(
+          extendBody: true,
+          body: Stack(
+            children: <Widget>[
+              Positioned.fill(child: widget.shell),
+              // Soft scrim behind the + menu; tapping it closes the menu.
+              Positioned.fill(
+                child: IgnorePointer(
+                  ignoring: !_menuOpen,
                   child: AnimatedOpacity(
-                    opacity: keyboard ? 0 : 1,
+                    opacity: _menuOpen ? 1 : 0,
                     duration: fast,
-                    child: GlassNavBar(
-                      items: AppShell.items,
-                      index: widget.shell.currentIndex,
-                      onTap: _go,
-                      plusOpen: _menuOpen,
-                      onPlus: () => _setMenu(!_menuOpen),
+                    child: GestureDetector(
+                      onTap: () => _setMenu(false),
+                      child: ColoredBox(color: c.scrim),
                     ),
                   ),
                 ),
               ),
-            ),
-          ],
+              if (_menuBuilt)
+                Positioned(
+                  right: 14,
+                  bottom: 18 + bottom + Ld.sizeFab + 12,
+                  child: IgnorePointer(
+                    ignoring: !_menuOpen,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: <Widget>[
+                        _grow(
+                          2,
+                          _MenuItem(
+                            icon: Icons.call_split_rounded,
+                            label: 'Split a bill',
+                            color: c.text,
+                            onTap: () => _open(EntryKind.split),
+                          ),
+                        ),
+                        const SizedBox(height: Ld.space2),
+                        // Arrows follow the money: took comes in (↙), gave goes out (↗).
+                        _grow(
+                          1,
+                          _MenuItem(
+                            icon: Icons.south_west_rounded,
+                            label: 'You took',
+                            color: c.owe,
+                            onTap: () => _open(EntryKind.took),
+                          ),
+                        ),
+                        const SizedBox(height: Ld.space2),
+                        _grow(
+                          0,
+                          _MenuItem(
+                            icon: Icons.north_east_rounded,
+                            label: 'You gave',
+                            color: c.get,
+                            onTap: () => _open(EntryKind.gave),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              if (_barBuilt)
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  child: IgnorePointer(
+                    ignoring: keyboard,
+                    child: AnimatedSlide(
+                      offset: keyboard || !_barIn ? const Offset(0, 1.5) : Offset.zero,
+                      duration: _menuBuilt || fast == Duration.zero ? fast : const Duration(milliseconds: 460),
+                      curve: Curves.easeOutCubic,
+                      child: AnimatedOpacity(
+                        opacity: keyboard ? 0 : 1,
+                        duration: fast,
+                        child: GlassNavBar(
+                          items: AppShell.items,
+                          index: widget.shell.currentIndex,
+                          onTap: _go,
+                          plusOpen: _menuOpen,
+                          onPlus: () => _setMenu(!_menuOpen),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );
@@ -232,7 +296,7 @@ class _MenuItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.ld;
     void tap() {
-      HapticFeedback.selectionClick();
+      Feel.tick();
       onTap();
     }
 
@@ -248,11 +312,14 @@ class _MenuItem extends StatelessWidget {
           solid: true,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(Ld.space4, Ld.space3, Ld.space5, Ld.space3),
-            child: Row(mainAxisSize: MainAxisSize.min, children: <Widget>[
-              Icon(icon, size: 20, color: color),
-              const SizedBox(width: Ld.space2),
-              Text(label, style: LdType.label.copyWith(color: c.text)),
-            ]),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Icon(icon, size: 20, color: color),
+                const SizedBox(width: Ld.space2),
+                Text(label, style: LdType.label.copyWith(color: c.text)),
+              ],
+            ),
           ),
         ),
       ),

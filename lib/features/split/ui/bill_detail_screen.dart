@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/router/open_page.dart';
 import '../../../core/money/money.dart';
 import '../../../core/settings/app_settings.dart';
 import '../../../core/theme/app_theme.dart';
@@ -134,14 +135,14 @@ class BillDetailScreen extends ConsumerWidget {
                 child: Semantics(
                   button: true,
                   label: 'Group ${b.group!.name}',
-                  onTap: () => context.push('/groups/${b.group!.id}'),
+                  onTap: () => openGroup(context, b.group!.id),
                   excludeSemantics: true,
                   child: Material(
                     color: c.surface3,
                     shape: const StadiumBorder(),
                     child: InkWell(
                       customBorder: const StadiumBorder(),
-                      onTap: () => context.push('/groups/${b.group!.id}'),
+                      onTap: () => openGroup(context, b.group!.id),
                       child: Padding(
                         padding: const EdgeInsets.fromLTRB(Ld.space1, Ld.space1, Ld.space3, Ld.space1),
                         child: Row(
@@ -201,7 +202,7 @@ class BillDetailScreen extends ConsumerWidget {
                       sub: s.locked ? 'Edited share · owes you' : 'Owes you',
                       amount: s.share,
                       dir: MoneyDirection.get,
-                      onTap: () => context.push('/contacts/${s.personId}'),
+                      onTap: () => openFriend(context, s.personId),
                     ),
                   ],
                 ],

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
+import '../../../core/router/open_page.dart';
 import '../../../core/money/money.dart';
 import '../../../core/money/money_format.dart';
 import '../../../core/settings/app_settings.dart';
@@ -11,6 +11,7 @@ import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/entry_list.dart';
 import '../../../shared/widgets/grow_in_parts.dart';
 import '../../../shared/widgets/ld_card.dart';
+import '../../../shared/widgets/press_scale.dart';
 import '../../../shared/widgets/rise_in.dart';
 import '../../../shared/widgets/screen_scaffold.dart';
 import '../../../shared/widgets/step_frame.dart';
@@ -63,7 +64,7 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> with GrowInPart
   int get allParts => _lineParts + 18;
 
   @override
-  Duration get growDelay => const Duration(milliseconds: 500);
+  Duration get growDelay => const Duration(milliseconds: 100);
 
   /// Riverpod pauses [ref] in a tab that is not on screen, so behind Home the
   /// contacts arrive through the container instead.
@@ -111,7 +112,7 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> with GrowInPart
     super.dispose();
   }
 
-  void _openFriend(Friend f) => context.push('/contacts/${f.id}');
+  void _openFriend(Friend f) => openFriend(context, f.id);
 
   void _openRow(ContactRow r) {
     if (r.friend != null) {
@@ -123,7 +124,7 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> with GrowInPart
 
   Future<void> _addByName() async {
     final id = await showDialog<String>(context: context, builder: (context) => const _AddFriendDialog());
-    if (id != null && mounted) context.push('/contacts/$id');
+    if (id != null && mounted) await openFriend(context, id);
   }
 
   @override
@@ -486,7 +487,7 @@ class _RecentTile extends StatelessWidget {
 }
 
 /// One contact as its own tile. Hundreds of these pass by in a fast scroll,
-/// so it is kept to few widgets: one box, one tap, no ripple.
+/// so it is kept to few widgets: one box, one tap, no ripple; a press shrinks it.
 class _ContactRowTile extends StatelessWidget {
   const _ContactRowTile({required this.row, required this.format, required this.onTap});
 
@@ -520,58 +521,63 @@ class _ContactRowTile extends StatelessWidget {
       label: label,
       onTap: onTap,
       excludeSemantics: true,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: Container(
-          constraints: const BoxConstraints(minHeight: Ld.sizeRow),
-          padding: const EdgeInsets.symmetric(horizontal: Ld.space4, vertical: Ld.space3),
-          decoration: BoxDecoration(
-            color: c.surface,
-            borderRadius: BorderRadius.circular(Ld.radiusCard),
-            border: Border.all(color: c.hairline),
-          ),
-          child: Row(
-            children: <Widget>[
-              Avatar(name: row.name),
-              const SizedBox(width: Ld.space3),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(
-                      row.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: LdType.rowTitle.copyWith(color: c.text),
-                    ),
-                    if (row.phone != null) Text(row.phone!, style: LdType.caption.copyWith(color: c.textSecondary)),
-                  ],
-                ),
-              ),
-              if (f == null)
-                Icon(Icons.add_circle_rounded, color: c.brand, size: 26)
-              else
-                AmountSlot(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerRight,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: <Widget>[
-                        AmountText(
-                          f.balance.abs(),
-                          style: LdType.amount,
-                          direction: w!.dir,
-                          showSign: !f.balance.isZero,
-                          colorAmount: true,
-                        ),
-                        Text(w.word, style: LdType.micro.copyWith(color: color)),
-                      ],
-                    ),
+      child: PressScale(
+        builder: (onPress) => GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapDown: (_) => onPress(true),
+          onTapUp: (_) => onPress(false),
+          onTapCancel: () => onPress(false),
+          onTap: onTap,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: Ld.sizeRow),
+            padding: const EdgeInsets.symmetric(horizontal: Ld.space4, vertical: Ld.space3),
+            decoration: BoxDecoration(
+              color: c.surface,
+              borderRadius: BorderRadius.circular(Ld.radiusCard),
+              border: Border.all(color: c.hairline),
+            ),
+            child: Row(
+              children: <Widget>[
+                Avatar(name: row.name),
+                const SizedBox(width: Ld.space3),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        row.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: LdType.rowTitle.copyWith(color: c.text),
+                      ),
+                      if (row.phone != null) Text(row.phone!, style: LdType.caption.copyWith(color: c.textSecondary)),
+                    ],
                   ),
                 ),
-            ],
+                if (f == null)
+                  Icon(Icons.add_circle_rounded, color: c.brand, size: 26)
+                else
+                  AmountSlot(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerRight,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: <Widget>[
+                          AmountText(
+                            f.balance.abs(),
+                            style: LdType.amount,
+                            direction: w!.dir,
+                            showSign: !f.balance.isZero,
+                            colorAmount: true,
+                          ),
+                          Text(w.word, style: LdType.micro.copyWith(color: color)),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           ),
         ),
       ),

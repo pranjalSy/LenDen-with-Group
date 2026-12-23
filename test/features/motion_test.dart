@@ -118,7 +118,7 @@ void main() {
     final env = await openApp(t);
     final item = find.text('You gave');
     double opacity() => t.widget<FadeTransition>(find.ancestor(of: item, matching: find.byType(FadeTransition)).first).opacity.value;
-    expect(opacity(), 0);
+    expect(item, findsNothing, reason: 'not built until it is needed');
     await t.tap(find.bySemanticsLabel('Add'));
     await t.pump();
     await t.pump(const Duration(milliseconds: 60));

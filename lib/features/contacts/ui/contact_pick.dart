@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/router/open_page.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/step_frame.dart';
 import '../../lenden/data/lenden_repository.dart';
@@ -48,7 +49,7 @@ Future<void> startWithContact(BuildContext context, WidgetRef ref, PhoneContact 
   final p = await resolveContact(context, ref, c);
   if (p == null || !context.mounted) return;
   if (p.friend != null) {
-    await context.push('/contacts/${p.friend!.id}');
+    await openFriend(context, p.friend!.id);
   } else {
     final q = Uri(queryParameters: <String, String>{
       'kind': 'gave',

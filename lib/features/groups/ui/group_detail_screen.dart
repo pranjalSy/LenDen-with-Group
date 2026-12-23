@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/router/open_page.dart';
 import '../../../core/money/money.dart';
 import '../../../core/settings/app_settings.dart';
 import '../../../core/theme/app_theme.dart';
@@ -212,7 +213,7 @@ class GroupDetailScreen extends ConsumerWidget {
               child: Column(
                 children: <Widget>[
                   for (final m in g.members) ...<Widget>[
-                    _MemberLine(line: m, onTap: () => context.push('/contacts/${m.personId}')),
+                    _MemberLine(line: m, onTap: () => openFriend(context, m.personId)),
                     Divider(height: 1, indent: 68, color: c.hairline),
                   ],
                   _YouLine(paid: g.totalSpent, share: g.yourShare),

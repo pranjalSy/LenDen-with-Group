@@ -9,6 +9,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/amount_text.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/entry_list.dart';
+import '../../../shared/widgets/entry_motion.dart';
 import '../../../shared/widgets/ld_card.dart';
 import '../../../shared/widgets/step_frame.dart';
 import '../../lenden/data/lenden_repository.dart';
@@ -29,8 +30,12 @@ class LedgerScreen extends ConsumerStatefulWidget {
   ConsumerState<LedgerScreen> createState() => _LedgerScreenState();
 }
 
-class _LedgerScreenState extends ConsumerState<LedgerScreen> {
+class _LedgerScreenState extends ConsumerState<LedgerScreen>
+    with SingleTickerProviderStateMixin<LedgerScreen>, EntryMotion<LedgerScreen> {
   late Period _period = Period.month(ref.read(clockProvider)());
+
+  @override
+  Period get period => _period;
 
   void _addEntry(String id) => context.push('/entry/new?kind=gave&personId=$id');
 
@@ -114,8 +119,7 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
     final c = context.ld;
     final friendAsync = ref.watch(friendProvider(widget.personId));
     final friend = friendAsync.value;
-    final items =
-        ref.watch(periodEntriesProvider((period: _period, personId: widget.personId))).value ?? const <EntryItem>[];
+    final entries = watchEntries(personId: widget.personId);
     final now = ref.watch(clockProvider)();
 
     if (friend == null) {
@@ -191,7 +195,7 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
               ]),
             const SizedBox(height: Ld.space6),
             PeriodHeader(
-              items: items,
+              items: entries ?? const <EntryItem>[],
               period: _period,
               now: now,
               onChanged: (p) => setState(() => _period = p),
@@ -200,15 +204,15 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
                 if (p != null) setState(() => _period = p);
               },
             ),
-            if (items.isEmpty)
-              EmptyState(
+            if (entries != null && drawnEntries.isEmpty)
+              sliding(EmptyState(
                 icon: Icons.receipt_long_rounded,
                 title: 'Nothing with $first ${_period.inWords()}',
                 message: 'Entries you add with $first show up here.',
-              )
+              ))
             else
               ...entryDayTiles(
-                items: items,
+                motion: this,
                 now: now,
                 onEdit: (e) => editEntry(context, e),
                 onDelete: (e) => deleteEntryWithUndo(context, ref, e, onHome: false),

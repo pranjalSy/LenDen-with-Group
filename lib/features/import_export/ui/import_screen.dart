@@ -68,6 +68,9 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
   final Set<int> _skip = <int>{};
   bool _busy = false;
 
+  /// What the import did; the button then shows its tick.
+  ImportSummary? _summary;
+
   Future<void> _run(ImportPlan plan) async {
     final repo = ref.read(backupRepositoryProvider);
     if (_replace) {
@@ -93,13 +96,19 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
       if (ok != true) return;
     }
     setState(() => _busy = true);
-    final ImportSummary s;
     try {
-      s = _replace ? await repo.replaceAll(widget.backup) : await repo.merge(plan, useFile: _useFile, skip: _skip);
+      final s = _replace
+          ? await repo.replaceAll(widget.backup)
+          : await repo.merge(plan, useFile: _useFile, skip: _skip);
+      if (mounted) setState(() => _summary = s);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
-    if (!mounted) return;
+  }
+
+  /// After the tick: what was imported, then back to Settings.
+  Future<void> _finish() async {
+    final s = _summary!;
     await showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
@@ -131,6 +140,8 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
               builder: (context, snap) => PrimaryButton(
                 label: _replace ? 'Replace all' : 'Import',
                 busy: _busy || snap.data == null,
+                done: _summary != null,
+                onDone: _finish,
                 onPressed: snap.data == null ? null : () => _run(snap.data!),
               ),
             )

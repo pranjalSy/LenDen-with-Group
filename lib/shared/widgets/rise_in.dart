@@ -4,7 +4,9 @@ import 'package:flutter/widgets.dart';
 /// Grows a list tile to full size as it comes up from the bottom of the
 /// screen, and shrinks it again on the way down.
 ///
-/// It follows the finger: the size depends only on where the tile is. The
+/// It follows the finger: the size depends only on where the tile is, and
+/// near the end of the list all tiles are full size, since they can come up no
+/// further. The
 /// work is one scale at paint time, with no rebuild, layout, ticker or
 /// opacity layer, so it stays cheap on slow phones. Off with "Remove
 /// animations".
@@ -15,8 +17,7 @@ class RiseIn extends SingleChildRenderObjectWidget {
   /// Size at the very bottom edge.
   static const double minScale = 0.8;
 
-  /// Height above the bottom edge over which a tile reaches full size. The
-  /// last tile of a list rests above the nav bar, higher than this.
+  /// Height above the bottom edge over which a tile reaches full size.
   static const double zone = 240;
 
   @override
@@ -86,8 +87,11 @@ class RenderRiseIn extends RenderProxyBox {
     if ((next - _scale).abs() > 0.001) markNeedsPaint();
   }
 
-  double _scaleAt(double up) {
-    if (!_enabled || up >= RiseIn.zone) return 1;
+  double _scaleAt(double top) {
+    if (!_enabled || top >= RiseIn.zone || !_position.hasContentDimensions) return 1;
+    // What can't be scrolled any more counts as height.
+    final up = top + (RiseIn.zone - _position.extentAfter).clamp(0.0, RiseIn.zone);
+    if (up >= RiseIn.zone) return 1;
     final t = (up / RiseIn.zone).clamp(0.0, 1.0);
     return RiseIn.minScale + (1 - RiseIn.minScale) * Curves.easeOut.transform(t);
   }

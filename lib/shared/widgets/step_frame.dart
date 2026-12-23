@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
+import '../../core/feel.dart';
 import '../../core/theme/app_theme.dart';
 import 'ld_card.dart';
 
@@ -168,7 +168,7 @@ class _PrimaryButtonState extends State<PrimaryButton>
     super.initState();
     _tick = AnimationController(vsync: this, duration: PrimaryButton.tick)
       ..addStatusListener((s) {
-        if (s == AnimationStatus.completed && mounted) widget.onDone?.call();
+        if (s == AnimationStatus.completed && mounted) _afterTick(context, widget.onDone);
       });
     if (widget.done) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -185,7 +185,7 @@ class _PrimaryButtonState extends State<PrimaryButton>
   }
 
   void _startTick() {
-    HapticFeedback.lightImpact();
+    Feel.saved();
     if (MediaQuery.disableAnimationsOf(context)) {
       // Reaching 1 calls onDone (the status listener), so only once; after
       // this frame, because onDone closes the page.
@@ -284,6 +284,99 @@ class _PrimaryButtonState extends State<PrimaryButton>
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Runs [onDone], unless the form was closed by hand while the tick showed:
+/// closing it again would close the page below.
+void _afterTick(BuildContext context, VoidCallback? onDone) {
+  if (ModalRoute.isCurrentOf(context) ?? true) onDone?.call();
+}
+
+/// "Save" in a form's top bar: the same steps as [PrimaryButton], in the space
+/// of the word. A spinner while [busy], then a tick that pops in, then
+/// [onDone].
+class SaveAction extends StatefulWidget {
+  const SaveAction({super.key, this.onPressed, this.busy = false, this.done = false, this.onDone});
+
+  final VoidCallback? onPressed;
+  final bool busy;
+  final bool done;
+  final VoidCallback? onDone;
+
+  @override
+  State<SaveAction> createState() => _SaveActionState();
+}
+
+class _SaveActionState extends State<SaveAction> with SingleTickerProviderStateMixin {
+  late final AnimationController _tick;
+
+  @override
+  void initState() {
+    super.initState();
+    _tick = AnimationController(vsync: this, duration: PrimaryButton.tick)
+      ..addStatusListener((s) {
+        if (s == AnimationStatus.completed && mounted) _afterTick(context, widget.onDone);
+      });
+  }
+
+  @override
+  void didUpdateWidget(SaveAction old) {
+    super.didUpdateWidget(old);
+    if (!widget.done || old.done) return;
+    Feel.saved();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      // After this frame, because onDone closes the page.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _tick.value = 1;
+      });
+    } else {
+      _tick.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _tick.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ld;
+    final w = widget;
+    final Widget? mark = w.done
+        ? ScaleTransition(
+            scale: _tick.drive(CurveTween(curve: const Interval(0, 0.6, curve: Curves.easeOutBack))),
+            child: Container(
+              width: 32,
+              height: 32,
+              decoration: BoxDecoration(color: c.brand, shape: BoxShape.circle),
+              child: Icon(Icons.check_rounded, size: 20, color: c.onBrand),
+            ),
+          )
+        : w.busy
+        ? SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.5, color: c.brand))
+        : null;
+    return Semantics(
+      label: w.done ? 'Saved' : (w.busy ? 'Saving' : null),
+      liveRegion: w.done,
+      child: Stack(
+        alignment: Alignment.center,
+        children: <Widget>[
+          // Keeps its place, so the title beside it doesn't move.
+          Visibility.maintain(
+            visible: mark == null,
+            child: TextButton(
+              onPressed: mark == null ? w.onPressed : null,
+              style: TextButton.styleFrom(foregroundColor: c.brand, minimumSize: const Size(44, 44)),
+              child: Text('Save', style: LdType.label.copyWith(fontWeight: FontWeight.w600)),
+            ),
+          ),
+          ?mark,
+        ],
       ),
     );
   }

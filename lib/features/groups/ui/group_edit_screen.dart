@@ -34,6 +34,7 @@ class _GroupEditScreenState extends ConsumerState<GroupEditScreen> {
   String? _membersError;
   bool _loading = false;
   bool _saving = false;
+  bool _done = false;
 
   bool get _editing => widget.groupId != null;
 
@@ -119,7 +120,7 @@ class _GroupEditScreenState extends ConsumerState<GroupEditScreen> {
       await ref
           .read(groupsRepositoryProvider)
           .saveGroup(id: widget.groupId, name: name, iconKind: _iconKind, iconValue: _iconValue, members: _members);
-      if (mounted) context.pop();
+      if (mounted) setState(() => _done = true);
     } on DuplicateNameError {
       setState(() => _nameError = 'You already have a group called $name.');
     } finally {
@@ -172,10 +173,11 @@ class _GroupEditScreenState extends ConsumerState<GroupEditScreen> {
                       ),
                     ),
                   ),
-                  TextButton(
-                    onPressed: _loading || _saving ? null : _save,
-                    style: TextButton.styleFrom(foregroundColor: c.brand, minimumSize: const Size(44, 44)),
-                    child: Text('Save', style: LdType.label.copyWith(fontWeight: FontWeight.w600)),
+                  SaveAction(
+                    onPressed: _loading ? null : _save,
+                    busy: _saving,
+                    done: _done,
+                    onDone: () => context.pop(),
                   ),
                 ],
               ),

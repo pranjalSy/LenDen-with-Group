@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
+import '../../core/feel.dart';
 import '../../core/theme/app_theme.dart';
 
 /// Only one tile is open at a time: opening one closes the others.
@@ -225,6 +226,7 @@ void showUndoSnack(
       life: life,
       onUndo: () async {
         messenger.hideCurrentSnackBar();
+        Feel.restored();
         await onUndo();
         messenger.showSnackBar(SnackBar(
           duration: const Duration(seconds: 2),

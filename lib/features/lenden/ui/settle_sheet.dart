@@ -35,7 +35,6 @@ Future<void> showSettleSheet(
     builder: (context) => SettleSheet(personId: personId, editing: editing, groupId: groupId),
   );
   if (done == null || !context.mounted) return;
-  HapticFeedback.lightImpact();
   showUndoSnack(
     context,
     icon: Icons.check_circle_rounded,

@@ -20,6 +20,8 @@ import '../../features/settings/ui/settings_screen.dart';
 import '../../features/split/ui/bill_detail_screen.dart';
 import '../../features/split/ui/group_form_screen.dart';
 import 'app_shell.dart';
+import 'root_pages.dart';
+import 'tab_stack.dart';
 
 /// What the redirect needs to know, read fresh on every navigation.
 class RouteGuardState {
@@ -58,27 +60,43 @@ GoRouter buildRouter({required RouteGuardState Function() state, required Listen
       GoRoute(path: '/onboarding/pin', builder: (context, st) => const CreatePinScreen()),
       GoRoute(path: '/onboarding/question', builder: (context, st) => const QuestionScreen()),
       GoRoute(path: '/onboarding/biometric', builder: (context, st) => const BiometricScreen()),
-      GoRoute(path: '/lock', builder: (context, st) => const LockScreen()),
+      GoRoute(
+        path: '/lock',
+        pageBuilder: (context, st) =>
+            RootPage(key: st.pageKey, name: st.path, zoomIn: false, child: const LockScreen()),
+      ),
       GoRoute(path: '/lock/forgot', builder: (context, st) => const ForgotPinScreen()),
       GoRoute(path: '/lock/forgot/answer', builder: (context, st) => const ForgotAnswerScreen()),
       GoRoute(path: '/lock/forgot/new-pin', builder: (context, st) => const ResetPinScreen()),
       GoRoute(path: '/lock/forgot/reset', builder: (context, st) => const ResetAppScreen()),
-      StatefulShellRoute.indexedStack(
-        builder: (context, st, shell) => AppShell(shell: shell),
+      StatefulShellRoute(
+        // The other tabs are built behind Home, one after the other.
+        navigatorContainerBuilder: (context, shell, children) => TabStack(
+          index: shell.currentIndex,
+          prepare: const <int, Duration>{1: Duration(milliseconds: 2800), 2: Duration(milliseconds: 4200), 3: Duration(milliseconds: 5000)},
+          children: children,
+        ),
+        pageBuilder: (context, st, shell) => RootPage(
+          key: st.pageKey,
+          name: st.name,
+          zoomIn: true,
+          child: AppShell(shell: shell),
+        ),
         branches: <StatefulShellBranch>[
-          StatefulShellBranch(routes: <RouteBase>[
-            GoRoute(path: '/home', builder: (context, st) => const HomeScreen()),
-          ]),
-          // Contacts and Settings are built behind Home, bit by bit (GrowInParts).
-          StatefulShellBranch(preload: true, routes: <RouteBase>[
-            GoRoute(path: '/contacts', builder: (context, st) => const ContactsScreen()),
-          ]),
-          StatefulShellBranch(routes: <RouteBase>[
-            GoRoute(path: '/groups', builder: (context, st) => const GroupsScreen()),
-          ]),
-          StatefulShellBranch(preload: true, routes: <RouteBase>[
-            GoRoute(path: '/settings', builder: (context, st) => const SettingsScreen()),
-          ]),
+          StatefulShellBranch(
+            routes: <RouteBase>[GoRoute(path: '/home', builder: (context, st) => const HomeScreen())],
+          ),
+          StatefulShellBranch(
+            preload: true,
+            routes: <RouteBase>[GoRoute(path: '/contacts', builder: (context, st) => const ContactsScreen())],
+          ),
+          StatefulShellBranch(
+            routes: <RouteBase>[GoRoute(path: '/groups', builder: (context, st) => const GroupsScreen())],
+          ),
+          StatefulShellBranch(
+            preload: true,
+            routes: <RouteBase>[GoRoute(path: '/settings', builder: (context, st) => const SettingsScreen())],
+          ),
         ],
       ),
       GoRoute(
@@ -106,10 +124,8 @@ GoRouter buildRouter({required RouteGuardState Function() state, required Listen
       GoRoute(
         parentNavigatorKey: rootKey,
         path: '/bills/:id/edit',
-        pageBuilder: (context, st) => MaterialPage<void>(
-          fullscreenDialog: true,
-          child: GroupFormScreen(billId: st.pathParameters['id']),
-        ),
+        pageBuilder: (context, st) =>
+            MaterialPage<void>(fullscreenDialog: true, child: GroupFormScreen(billId: st.pathParameters['id'])),
       ),
       GoRoute(parentNavigatorKey: rootKey, path: '/settings/pin', builder: (context, st) => const ChangePinScreen()),
       GoRoute(
@@ -142,18 +158,14 @@ GoRouter buildRouter({required RouteGuardState Function() state, required Listen
       GoRoute(
         parentNavigatorKey: rootKey,
         path: '/groups/:id/edit',
-        pageBuilder: (context, st) => MaterialPage<void>(
-          fullscreenDialog: true,
-          child: GroupEditScreen(groupId: st.pathParameters['id']),
-        ),
+        pageBuilder: (context, st) =>
+            MaterialPage<void>(fullscreenDialog: true, child: GroupEditScreen(groupId: st.pathParameters['id'])),
       ),
       GoRoute(
         parentNavigatorKey: rootKey,
         path: '/entry/:id/edit',
-        pageBuilder: (context, st) => MaterialPage<void>(
-          fullscreenDialog: true,
-          child: LendenFormScreen(entryId: st.pathParameters['id']),
-        ),
+        pageBuilder: (context, st) =>
+            MaterialPage<void>(fullscreenDialog: true, child: LendenFormScreen(entryId: st.pathParameters['id'])),
       ),
     ],
   );
