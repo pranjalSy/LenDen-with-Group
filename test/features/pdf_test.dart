@@ -50,6 +50,31 @@ void main() {
     expect(bytes.length, greaterThan(5000));
   });
 
+  test('a statement runs oldest first, with the balance after every entry', () {
+    EntryItem e(String type, int paise, String date) => EntryItem(
+      personName: 'Rahul',
+      row: EntryRow(
+        id: date, personId: 'r', type: type, amountPaise: paise, date: date,
+        isSettlement: false, shareLocked: false, createdAt: 1, updatedAt: 1,
+      ),
+    );
+    final lines = PdfReport.statement(<EntryItem>[
+      e('took', 95000, '2026-12-15'),
+      e('took', 20000, '2026-12-08'),
+      e('gave', 50000, '2026-12-02'),
+    ]);
+    expect(lines.map((l) => l.entry.row.date), <String>['2026-12-02', '2026-12-08', '2026-12-15']);
+    expect(lines.map((l) => l.balance), const <Money>[Money(50000), Money(30000), Money(-65000)]);
+    expect(PdfReport.statement(const <EntryItem>[]), isEmpty);
+  });
+
+  test('emoji are left out, other text stays', () {
+    expect(PdfReport.plain('Priya⚡ Room'), 'Priya Room');
+    expect(PdfReport.plain('👨‍👩‍👧 Family 🏖️ 2026'), 'Family 2026');
+    expect(PdfReport.plain('🎉'), '');
+    expect(PdfReport.plain('Tea #1 · ₹50 (bill)'), 'Tea #1 · ₹50 (bill)');
+  });
+
   testWidgets('Settings › Export PDF report › All friends shares a PDF', (t) async {
     phone(t);
     const ts = 1765800000000;
