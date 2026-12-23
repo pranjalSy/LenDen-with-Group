@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -12,6 +13,7 @@ import 'core/db/db_connection.dart';
 import 'core/db/db_providers.dart';
 import 'core/security/secret_store.dart';
 import 'core/settings/app_settings.dart';
+import 'features/ads/ads.dart';
 import 'features/lock/logic/lock_logic.dart';
 
 /// Opens the encrypted database, reads the settings, then starts the app.
@@ -24,9 +26,10 @@ class Bootstrap extends StatefulWidget {
 }
 
 class _Booted {
-  const _Booted(this.db, this.settings);
+  const _Booted(this.db, this.settings, this.solidGlass);
   final AppDatabase db;
   final AppSettings settings;
+  final bool solidGlass;
 }
 
 class _BootstrapState extends State<Bootstrap> {
@@ -41,8 +44,20 @@ class _BootstrapState extends State<Bootstrap> {
     final shown = Future<void>.delayed(minSplash);
     final db = await openLenDenDatabase();
     final settings = await SettingsRepository(db).load();
+    final solidGlass = await _needsSolidGlass();
     await shown;
-    return _Booted(db, settings);
+    return _Booted(db, settings, solidGlass);
+  }
+
+  /// Android 9 or lower and low-RAM phones skip the blur (MainActivity.kt).
+  static Future<bool> _needsSolidGlass() async {
+    try {
+      return await const MethodChannel('com.lenden.app/device').invokeMethod<bool>('needsSolidGlass') ?? false;
+    } on PlatformException {
+      return false;
+    } on MissingPluginException {
+      return false;
+    }
   }
 
   /// Deletes the database file and every secret, then starts from onboarding.
@@ -83,6 +98,8 @@ class _BootstrapState extends State<Bootstrap> {
       overrides: [
         databaseProvider.overrideWithValue(b.db),
         initialSettingsProvider.overrideWithValue(b.settings),
+        solidGlassProvider.overrideWithValue(b.solidGlass),
+        adsEnabledProvider.overrideWithValue(true),
         appResetProvider.overrideWithValue(() => _reset(b.db)),
       ],
       child: const LenDenApp(),

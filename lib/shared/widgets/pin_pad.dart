@@ -18,6 +18,9 @@ class PinPad extends StatefulWidget {
     this.leadingLabel,
     this.onLeading,
     this.enabled = true,
+    this.busy = false,
+    this.done = false,
+    this.onDone,
   });
 
   final ValueChanged<String> onCompleted;
@@ -29,14 +32,71 @@ class PinPad extends StatefulWidget {
   final VoidCallback? onLeading;
   final bool enabled;
 
+  /// The PIN is being checked: the four dots slide together into a spinner.
+  final bool busy;
+
+  /// The PIN was right: the spinner turns into a tick that pops in, then
+  /// [onDone] runs (open the app). A wrong PIN just ends [busy]: the dots
+  /// spread back out and [PinPadState.clear] shakes them.
+  final bool done;
+  final VoidCallback? onDone;
+
   @override
   State<PinPad> createState() => PinPadState();
 }
 
-class PinPadState extends State<PinPad> with SingleTickerProviderStateMixin {
+class PinPadState extends State<PinPad> with TickerProviderStateMixin {
   String _digits = '';
-  late final AnimationController _shake =
-      AnimationController(vsync: this, duration: const Duration(milliseconds: 360));
+  late final AnimationController _shake;
+
+  /// 0 = four dots, 1 = merged into one spinner in the middle.
+  late final AnimationController _merge;
+
+  /// The success tick: pops in over the first 60%, then holds so it is seen.
+  late final AnimationController _tick;
+
+  @override
+  void initState() {
+    super.initState();
+    _shake = AnimationController(vsync: this, duration: const Duration(milliseconds: 360));
+    _merge = AnimationController(vsync: this, duration: const Duration(milliseconds: 240));
+    _tick = AnimationController(vsync: this, duration: const Duration(milliseconds: 520))
+      ..addStatusListener((s) {
+        if (s == AnimationStatus.completed && mounted) widget.onDone?.call();
+      });
+  }
+
+  @override
+  void didUpdateWidget(PinPad oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final old = oldWidget;
+    final still = MediaQuery.disableAnimationsOf(context);
+    if (widget.done && !old.done) {
+      HapticFeedback.lightImpact();
+      _merge.value = 1;
+      if (still) {
+        // Reaching 1 calls onDone (the status listener), so only once; after
+        // this frame, because onDone changes the route.
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _tick.value = 1;
+        });
+      } else {
+        _tick.forward(from: 0);
+      }
+    } else if (widget.busy && !old.busy) {
+      if (still) {
+        _merge.value = 1;
+      } else {
+        _merge.forward();
+      }
+    } else if (!widget.busy && old.busy && !widget.done) {
+      if (still) {
+        _merge.value = 0;
+      } else {
+        _merge.reverse();
+      }
+    }
+  }
 
   /// Empties the dots; [shake] for a wrong PIN.
   void clear({bool shake = false}) {
@@ -50,6 +110,8 @@ class PinPadState extends State<PinPad> with SingleTickerProviderStateMixin {
   @override
   void dispose() {
     _shake.dispose();
+    _merge.dispose();
+    _tick.dispose();
     super.dispose();
   }
 
@@ -72,6 +134,63 @@ class PinPadState extends State<PinPad> with SingleTickerProviderStateMixin {
     setState(() => _digits = _digits.substring(0, _digits.length - 1));
   }
 
+  /// The dots, or, while checking, the dots sliding together into a spinner
+  /// in the middle; when right, a tick in a brand circle.
+  Widget _dots(LdColors c) {
+    const dot = 12.0, gap = Ld.space2 * 2, badge = 36.0;
+    final n = widget.length;
+    final width = n * dot + (n - 1) * gap;
+    final m = Curves.easeInOutCubic.transform(_merge.value);
+    final t = _tick.value;
+    return SizedBox(
+      width: width,
+      height: badge,
+      child: Stack(
+        alignment: Alignment.center,
+        clipBehavior: Clip.none,
+        children: <Widget>[
+          for (var i = 0; i < n; i++)
+            Transform.translate(
+              // From its own place to the middle as the PIN is checked.
+              offset: Offset((i * (dot + gap) + dot / 2 - width / 2) * (1 - m), 0),
+              child: Opacity(
+                opacity: (1 - m * 1.4).clamp(0.0, 1.0),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 120),
+                  width: dot,
+                  height: dot,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: i < _digits.length ? c.text : Colors.transparent,
+                    border: i < _digits.length ? null : Border.all(color: c.borderControl, width: 1.5),
+                  ),
+                ),
+              ),
+            ),
+          if (m > 0 && t == 0)
+            Opacity(
+              opacity: m,
+              child: SizedBox(
+                width: 22,
+                height: 22,
+                child: CircularProgressIndicator(strokeWidth: 2.5, color: c.brand),
+              ),
+            ),
+          if (widget.done)
+            Transform.scale(
+              scale: Curves.easeOutBack.transform((t / 0.6).clamp(0.0, 1.0)),
+              child: Container(
+                width: badge,
+                height: badge,
+                decoration: BoxDecoration(color: c.brand, shape: BoxShape.circle),
+                child: Icon(Icons.check_rounded, size: 22, color: c.onBrand),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.ld;
@@ -80,31 +199,16 @@ class PinPadState extends State<PinPad> with SingleTickerProviderStateMixin {
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
         AnimatedBuilder(
-          animation: _shake,
-          builder: (context, child) => Transform.translate(
+          animation: Listenable.merge(<Listenable>[_shake, _merge, _tick]),
+          builder: (context, _) => Transform.translate(
             offset: Offset(math.sin(_shake.value * math.pi * 6) * 10 * (1 - _shake.value), 0),
-            child: child,
-          ),
-          child: Semantics(
-            label: '${_digits.length} of ${widget.length} digits entered',
-            liveRegion: true,
-            excludeSemantics: true,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                for (var i = 0; i < widget.length; i++)
-                  AnimatedContainer(
-                    duration: const Duration(milliseconds: 120),
-                    margin: const EdgeInsets.symmetric(horizontal: Ld.space2),
-                    width: 12,
-                    height: 12,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: i < _digits.length ? c.text : Colors.transparent,
-                      border: i < _digits.length ? null : Border.all(color: c.borderControl, width: 1.5),
-                    ),
-                  ),
-              ],
+            child: Semantics(
+              label: widget.done
+                  ? 'PIN accepted'
+                  : (widget.busy ? 'Checking PIN' : '${_digits.length} of ${widget.length} digits entered'),
+              liveRegion: true,
+              excludeSemantics: true,
+              child: _dots(c),
             ),
           ),
         ),

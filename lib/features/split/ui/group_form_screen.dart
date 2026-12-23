@@ -49,6 +49,9 @@ class _GroupFormScreenState extends ConsumerState<GroupFormScreen> {
   bool _loading = false;
   bool _saving = false;
 
+  /// Saved: the button shows its tick, then the form closes.
+  bool _done = false;
+
   bool get _editing => widget.billId != null;
 
   @override
@@ -152,7 +155,7 @@ class _GroupFormScreenState extends ConsumerState<GroupFormScreen> {
       context: context,
       useRootNavigator: true,
       useSafeArea: true,
-      backgroundColor: c.surface,
+      backgroundColor: c.sheet,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(Ld.radiusSheet))),
       builder: (context) => ListView(shrinkWrap: true, padding: const EdgeInsets.all(Ld.space4), children: <Widget>[
         Padding(
@@ -247,7 +250,7 @@ class _GroupFormScreenState extends ConsumerState<GroupFormScreen> {
             groupId: _groupId,
             newFriends: _newFriends.where((f) => _split.participant(f.tempId)?.included ?? false).toList(),
           ));
-      if (mounted) context.pop();
+      if (mounted) setState(() => _done = true);
     } on SplitError catch (e) {
       setState(() => _error = _message(e));
     } finally {
@@ -456,6 +459,8 @@ class _GroupFormScreenState extends ConsumerState<GroupFormScreen> {
             child: PrimaryButton(
               label: get.isZero ? 'Save bill' : "Save bill · You'll get ${fmt.format(get)}",
               busy: _saving,
+              done: _done,
+              onDone: () => context.pop(),
               onPressed: _loading ? null : _save,
             ),
           ),

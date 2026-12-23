@@ -1,7 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../features/contacts/logic/contacts_providers.dart';
 import '../../features/lenden/ui/entry_form_screen.dart';
 import '../../shared/widgets/glass.dart';
 import '../../shared/widgets/glass_nav_bar.dart';
@@ -9,7 +13,7 @@ import '../theme/app_theme.dart';
 
 /// The main app frame: the current tab, the floating glass nav bar, and the
 /// "+" menu (You gave, You took, Split a bill).
-class AppShell extends StatefulWidget {
+class AppShell extends ConsumerStatefulWidget {
   const AppShell({super.key, required this.shell});
 
   final StatefulNavigationShell shell;
@@ -22,20 +26,126 @@ class AppShell extends StatefulWidget {
   ];
 
   @override
-  State<AppShell> createState() => _AppShellState();
+  ConsumerState<AppShell> createState() => _AppShellState();
 }
 
-class _AppShellState extends State<AppShell> {
+class _AppShellState extends ConsumerState<AppShell> with SingleTickerProviderStateMixin {
   bool _menuOpen = false;
 
+  /// Reads the contacts soon after Home is up, so the Contacts tab opens with
+  /// its list ready.
+  Timer? _warmUp;
+
+  /// Runs while a second back press leaves the app.
+  Timer? _exit;
+  static const Duration _exitWindow = Duration(seconds: 2);
+
+  /// Back on a tab: close the keyboard, then the + menu, then go to Home;
+  /// on Home, leave only on a second press within [_exitWindow].
+  void _back() {
+    if (MediaQuery.viewInsetsOf(context).bottom > 0) {
+      FocusManager.instance.primaryFocus?.unfocus();
+      return;
+    }
+    if (_menuOpen) {
+      _setMenu(false);
+      return;
+    }
+    if (widget.shell.currentIndex != 0) {
+      widget.shell.goBranch(0);
+      return;
+    }
+    final messenger = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
+    if (_exit?.isActive ?? false) {
+      _exit!.cancel();
+      SystemNavigator.pop();
+      return;
+    }
+    _exit = Timer(_exitWindow, () {});
+    messenger.showSnackBar(
+      const SnackBar(
+        content: Text('Press back again to exit'),
+        duration: _exitWindow,
+        // Above the floating nav bar, like the Undo bar.
+        margin: EdgeInsets.fromLTRB(Ld.space4, 0, Ld.space4, Ld.sizeTabbar + 18 + Ld.space3),
+      ),
+    );
+  }
+
+  /// Drives the + menu: items grow out of the + button one after another
+  /// (nearest first) and leave faster than they came, the way they came.
+  late final AnimationController _menu;
+
+  /// Each item's own part of [_menu], by its distance from the + button.
+  late final List<CurvedAnimation> _items;
+
+  @override
+  void initState() {
+    super.initState();
+    _warmUp = Timer(const Duration(milliseconds: 500), () {
+      if (mounted) ref.listenManual(contactsReadyProvider, (_, _) {});
+    });
+    _menu = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 260),
+      reverseDuration: const Duration(milliseconds: 150),
+    );
+    _items = <CurvedAnimation>[
+      for (var i = 0; i < 3; i++)
+        CurvedAnimation(
+          parent: _menu,
+          curve: Interval(i * 0.14, i * 0.14 + 0.6, curve: Curves.easeOutCubic),
+          reverseCurve: Curves.easeInCubic,
+        ),
+    ];
+  }
+
+  @override
+  void dispose() {
+    _warmUp?.cancel();
+    _exit?.cancel();
+    for (final a in _items) {
+      a.dispose();
+    }
+    _menu.dispose();
+    super.dispose();
+  }
+
+  void _setMenu(bool open) {
+    setState(() => _menuOpen = open);
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _menu.value = open ? 1 : 0;
+    } else if (open) {
+      _menu.forward();
+    } else {
+      _menu.reverse();
+    }
+  }
+
   void _go(int i) {
-    setState(() => _menuOpen = false);
+    _setMenu(false);
     widget.shell.goBranch(i, initialLocation: i == widget.shell.currentIndex);
   }
 
   void _open(EntryKind kind) {
-    setState(() => _menuOpen = false);
+    _setMenu(false);
     context.push('/entry/new?kind=${kind.name}');
+  }
+
+  /// One menu item, [i] places away from the + button.
+  Widget _grow(int i, Widget child) {
+    final a = _items[i];
+    return FadeTransition(
+      opacity: a,
+      child: SlideTransition(
+        position: Tween<Offset>(begin: Offset(0.08, 0.35 + 0.25 * i), end: Offset.zero).animate(a),
+        child: ScaleTransition(
+          scale: Tween<double>(begin: 0.6, end: 1).animate(a),
+          alignment: Alignment.bottomRight,
+          child: child,
+        ),
+      ),
+    );
   }
 
   @override
@@ -43,10 +153,13 @@ class _AppShellState extends State<AppShell> {
     final c = context.ld;
     final bottom = MediaQuery.paddingOf(context).bottom;
     final fast = MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 200);
+    // With the keyboard up the body shrinks, and the floating bar used to ride
+    // up over the list (Contacts search). Slide it away until the keyboard goes.
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
     return PopScope(
-      canPop: !_menuOpen,
+      canPop: false,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && _menuOpen) setState(() => _menuOpen = false);
+        if (!didPop) _back();
       },
       child: Scaffold(
         extendBody: true,
@@ -61,7 +174,7 @@ class _AppShellState extends State<AppShell> {
                   opacity: _menuOpen ? 1 : 0,
                   duration: fast,
                   child: GestureDetector(
-                    onTap: () => setState(() => _menuOpen = false),
+                    onTap: () => _setMenu(false),
                     child: ColoredBox(color: c.scrim),
                   ),
                 ),
@@ -72,24 +185,16 @@ class _AppShellState extends State<AppShell> {
               bottom: 18 + bottom + Ld.sizeFab + 12,
               child: IgnorePointer(
                 ignoring: !_menuOpen,
-                child: AnimatedSlide(
-                  offset: _menuOpen ? Offset.zero : const Offset(0, 0.06),
-                  duration: fast,
-                  curve: Curves.easeOutCubic,
-                  child: AnimatedOpacity(
-                    opacity: _menuOpen ? 1 : 0,
-                    duration: fast,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: <Widget>[
-                        _MenuItem(icon: Icons.call_split_rounded, label: 'Split a bill', color: c.text, onTap: () => _open(EntryKind.split)),
-                        const SizedBox(height: Ld.space2),
-                        _MenuItem(icon: Icons.north_east_rounded, label: 'You took', color: c.owe, onTap: () => _open(EntryKind.took)),
-                        const SizedBox(height: Ld.space2),
-                        _MenuItem(icon: Icons.south_west_rounded, label: 'You gave', color: c.get, onTap: () => _open(EntryKind.gave)),
-                      ],
-                    ),
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: <Widget>[
+                    _grow(2, _MenuItem(icon: Icons.call_split_rounded, label: 'Split a bill', color: c.text, onTap: () => _open(EntryKind.split))),
+                    const SizedBox(height: Ld.space2),
+                    // Arrows follow the money: took comes in (↙), gave goes out (↗).
+                    _grow(1, _MenuItem(icon: Icons.south_west_rounded, label: 'You took', color: c.owe, onTap: () => _open(EntryKind.took))),
+                    const SizedBox(height: Ld.space2),
+                    _grow(0, _MenuItem(icon: Icons.north_east_rounded, label: 'You gave', color: c.get, onTap: () => _open(EntryKind.gave))),
+                  ],
                 ),
               ),
             ),
@@ -97,12 +202,24 @@ class _AppShellState extends State<AppShell> {
               left: 0,
               right: 0,
               bottom: 0,
-              child: GlassNavBar(
-                items: AppShell.items,
-                index: widget.shell.currentIndex,
-                onTap: _go,
-                plusOpen: _menuOpen,
-                onPlus: () => setState(() => _menuOpen = !_menuOpen),
+              child: IgnorePointer(
+                ignoring: keyboard,
+                child: AnimatedSlide(
+                  offset: keyboard ? const Offset(0, 1.5) : Offset.zero,
+                  duration: fast,
+                  curve: Curves.easeOutCubic,
+                  child: AnimatedOpacity(
+                    opacity: keyboard ? 0 : 1,
+                    duration: fast,
+                    child: GlassNavBar(
+                      items: AppShell.items,
+                      index: widget.shell.currentIndex,
+                      onTap: _go,
+                      plusOpen: _menuOpen,
+                      onPlus: () => _setMenu(!_menuOpen),
+                    ),
+                  ),
+                ),
               ),
             ),
           ],

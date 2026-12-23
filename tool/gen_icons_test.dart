@@ -7,7 +7,9 @@
 //   its own rounded mask, so it is a full square);
 // - res/drawable[-night]-*/splash_branding.png: the "LenDen" wordmark under
 //   Android 12+'s splash (200 x 80 dp), light and dark. Roboto comes from
-//   the Flutter SDK (Apache 2.0).
+//   the Flutter SDK (Apache 2.0);
+// - assets/splash/[N.Nx/]branding_{light,dark}.png: the same wordmark for
+//   Flutter's SplashView. Rerun this after a brand colour change.
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -85,6 +87,11 @@ void main() {
       for (final e in dpi.entries) {
         await _branding('android/app/src/main/res/drawable-${e.key}/splash_branding.png', e.value, LdColors.light);
         await _branding('android/app/src/main/res/drawable-night-${e.key}/splash_branding.png', e.value, LdColors.dark);
+        // The same pictures for Flutter's SplashView, so the wordmark doesn't
+        // change when Android hands the splash over to the app.
+        final dir = e.value == 1 ? 'assets/splash' : 'assets/splash/${e.value}x';
+        await _branding('$dir/branding_light.png', e.value, LdColors.light);
+        await _branding('$dir/branding_dark.png', e.value, LdColors.dark);
       }
     });
   });

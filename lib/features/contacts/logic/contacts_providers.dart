@@ -41,7 +41,8 @@ final contactsCardHiddenProvider = NotifierProvider<ContactsCardHidden, bool>(Co
 /// The phone's contacts, in memory only; reloaded when the phone's list
 /// changes. Empty without permission.
 final phoneContactsProvider = FutureProvider<List<PhoneContact>>((ref) async {
-  final access = await ref.watch(contactsAccessProvider.future);
+  // Only a changed answer reloads the list, not every re-check on resume.
+  final access = await ref.watch(contactsAccessProvider.selectAsync((a) => a));
   if (access != ContactsAccess.granted) return const <PhoneContact>[];
   final source = ref.watch(phoneContactsSourceProvider);
   final sub = source.changes.listen((_) => ref.invalidateSelf());
@@ -103,6 +104,15 @@ bool matchesSearch(String q, String name, String? phone) {
   final digits = q.replaceAll(RegExp(r'\D'), '');
   return digits.isNotEmpty && (phone?.replaceAll(RegExp(r'\D'), '').contains(digits) ?? false);
 }
+
+/// True once friends, the permission and (when allowed) the phone's contacts
+/// have been read. Until then nobody can say "No friends yet".
+final contactsReadyProvider = Provider<bool>((ref) {
+  bool done(AsyncValue<Object?> v) => v.hasValue || v.hasError;
+  return done(ref.watch(friendsProvider)) &&
+      done(ref.watch(contactsAccessProvider)) &&
+      done(ref.watch(phoneContactsProvider));
+});
 
 /// The merged list, live.
 final contactRowsProvider = Provider<List<ContactRow>>((ref) {

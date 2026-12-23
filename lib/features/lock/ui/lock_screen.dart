@@ -25,6 +25,9 @@ class _LockScreenState extends ConsumerState<LockScreen> {
   DateTime? _lockedUntil;
   Timer? _tick;
   bool _checking = false;
+
+  /// Right PIN: the pad shows its tick, then [_open] unlocks.
+  bool _accepted = false;
   bool _fingerReady = false;
 
   @override
@@ -79,7 +82,7 @@ class _LockScreenState extends ConsumerState<LockScreen> {
     setState(() => _checking = false);
     switch (r) {
       case CheckOk():
-        ref.read(lockProvider.notifier).unlock();
+        setState(() => _accepted = true);
       case CheckWrong(:final triesLeft):
         setState(() => _message = triesLeft == 1 ? 'Wrong PIN. 1 try left.' : 'Wrong PIN. $triesLeft tries left.');
         _pad.currentState?.clear(shake: true);
@@ -129,7 +132,10 @@ class _LockScreenState extends ConsumerState<LockScreen> {
                   ),
                   PinPad(
                     key: _pad,
-                    enabled: !waiting && !_checking,
+                    enabled: !waiting && !_checking && !_accepted,
+                    busy: _checking,
+                    done: _accepted,
+                    onDone: () => ref.read(lockProvider.notifier).unlock(),
                     onCompleted: _check,
                     leadingIcon: _fingerReady ? Icons.fingerprint_rounded : null,
                     leadingLabel: 'Use fingerprint',

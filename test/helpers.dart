@@ -99,7 +99,7 @@ class TestEnv {
   final AppDatabase db;
   final MemorySecretStore store;
   final FakeBiometrics bio;
-  final FakeContacts contacts = FakeContacts();
+  FakeContacts contacts = FakeContacts();
   final FakeBackupFiles files = FakeBackupFiles();
   final AppSettings settings;
   DateTime now = DateTime(2026, 12, 15, 10);

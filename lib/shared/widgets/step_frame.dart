@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../core/theme/app_theme.dart';
 import 'ld_card.dart';
@@ -118,32 +119,171 @@ class StepHeading extends StatelessWidget {
 }
 
 /// The big primary button at the bottom.
-class PrimaryButton extends StatelessWidget {
-  const PrimaryButton({super.key, required this.label, this.onPressed, this.icon, this.busy = false});
+///
+/// While [busy] it shrinks into a round button with a spinner; when [done]
+/// turns true the spinner becomes a tick that pops in, and [onDone] runs once
+/// the tick has been seen (about half a second), e.g. to close the form. The
+/// button itself is the progress, so nothing else jumps on screen.
+class PrimaryButton extends StatefulWidget {
+  const PrimaryButton({
+    super.key,
+    required this.label,
+    this.onPressed,
+    this.icon,
+    this.busy = false,
+    this.done = false,
+    this.onDone,
+    this.color,
+  });
 
   final String label;
   final VoidCallback? onPressed;
   final IconData? icon;
   final bool busy;
 
+  /// Shows the success tick, then calls [onDone].
+  final bool done;
+  final VoidCallback? onDone;
+
+  /// Fill colour; the brand green when null. The entry form passes the
+  /// direction colour (get or owe).
+  final Color? color;
+
+  /// Width and content change; the tick pops in, then holds.
+  static const Duration morph = Duration(milliseconds: 220);
+  static const Duration tick = Duration(milliseconds: 520);
+
+  @override
+  State<PrimaryButton> createState() => _PrimaryButtonState();
+}
+
+class _PrimaryButtonState extends State<PrimaryButton>
+    with SingleTickerProviderStateMixin {
+  // Made in initState, not lazily: a lazy one would first be created in
+  // dispose(), when the element can no longer look up TickerMode.
+  late final AnimationController _tick;
+
+  @override
+  void initState() {
+    super.initState();
+    _tick = AnimationController(vsync: this, duration: PrimaryButton.tick)
+      ..addStatusListener((s) {
+        if (s == AnimationStatus.completed && mounted) widget.onDone?.call();
+      });
+    if (widget.done) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _startTick();
+      });
+    }
+  }
+
+  @override
+  void didUpdateWidget(PrimaryButton old) {
+    super.didUpdateWidget(old);
+    if (widget.done && !old.done) _startTick();
+    if (!widget.done && old.done) _tick.reset();
+  }
+
+  void _startTick() {
+    HapticFeedback.lightImpact();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      // Reaching 1 calls onDone (the status listener), so only once; after
+      // this frame, because onDone closes the page.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _tick.value = 1;
+      });
+    } else {
+      _tick.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _tick.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.ld;
-    return SizedBox(
-      width: double.infinity,
-      height: Ld.sizeControl,
-      child: FilledButton(
-        onPressed: busy ? null : onPressed,
-        style: FilledButton.styleFrom(
-          disabledBackgroundColor: c.brand.withValues(alpha: Ld.opacityDisabled),
-          disabledForegroundColor: c.onBrand,
+    final w = widget;
+    final fill = w.color ?? c.brand;
+    final round = w.busy || w.done;
+    final still = MediaQuery.disableAnimationsOf(context);
+    final Widget content;
+    if (w.done) {
+      content = ScaleTransition(
+        key: const ValueKey<String>('done'),
+        // Pops in over the first 60%, then holds so it is seen.
+        scale: _tick.drive(
+          CurveTween(curve: const Interval(0, 0.6, curve: Curves.easeOutBack)),
         ),
-        child: busy
-            ? SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: c.onBrand))
-            : Row(mainAxisSize: MainAxisSize.min, children: <Widget>[
-                if (icon != null) ...<Widget>[Icon(icon, size: 20), const SizedBox(width: Ld.space2)],
-                Flexible(child: Text(label, overflow: TextOverflow.ellipsis)),
-              ]),
+        child: Icon(Icons.check_rounded, size: 26, color: c.onBrand),
+      );
+    } else if (w.busy) {
+      content = SizedBox(
+        key: const ValueKey<String>('busy'),
+        width: 22,
+        height: 22,
+        child: CircularProgressIndicator(strokeWidth: 2.5, color: c.onBrand),
+      );
+    } else {
+      content = Row(
+        key: const ValueKey<String>('label'),
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          if (w.icon != null) ...<Widget>[
+            Icon(w.icon, size: 20),
+            const SizedBox(width: Ld.space2),
+          ],
+          Flexible(
+            child: Text(w.label, maxLines: 1, overflow: TextOverflow.ellipsis),
+          ),
+        ],
+      );
+    }
+    return Semantics(
+      label: w.done ? 'Saved' : (w.busy ? 'Saving' : null),
+      liveRegion: w.done,
+      child: LayoutBuilder(
+        builder: (context, box) => Center(
+          child: AnimatedContainer(
+            duration: still ? Duration.zero : PrimaryButton.morph,
+            curve: Curves.easeOutCubic,
+            width: round ? Ld.sizeControl : box.maxWidth,
+            height: Ld.sizeControl,
+            child: IgnorePointer(
+              ignoring: round,
+              child: FilledButton(
+                // Stays enabled-looking while it works: the round button is the progress.
+                onPressed: round ? () {} : w.onPressed,
+                style: FilledButton.styleFrom(
+                  backgroundColor: w.color,
+                  foregroundColor: w.color == null ? null : c.onBrand,
+                  disabledBackgroundColor: fill.withValues(
+                    alpha: Ld.opacityDisabled,
+                  ),
+                  disabledForegroundColor: c.onBrand,
+                  padding: round ? EdgeInsets.zero : null,
+                  minimumSize: round
+                      ? const Size(Ld.sizeControl, Ld.sizeControl)
+                      : null,
+                ),
+                // The label leaves at once and is clipped to the pill, so it
+                // never spills over the spinner or tick while the button shrinks.
+                child: ClipRect(
+                  child: AnimatedSwitcher(
+                    duration: still
+                        ? Duration.zero
+                        : const Duration(milliseconds: 160),
+                    reverseDuration: Duration.zero,
+                    child: content,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

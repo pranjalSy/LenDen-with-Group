@@ -27,7 +27,7 @@ void main() {
   testWidgets('a Bill tile opens its group; the group opens the bill; Delete removes it', (t) async {
     phone(t);
     final env = await openApp(t, seed: seedBill);
-    await t.tap(find.text('You gave Rahul'));
+    await t.tap(_tile('You gave Rahul'));
     await settle(t);
 
     expect(find.text('College gang'), findsOneWidget);
@@ -83,3 +83,7 @@ void main() {
     await env.done(t);
   });
 }
+
+/// An entry tile by what a screen reader hears ("You gave Rahul, ..."): the
+/// tile itself shows only the name.
+Finder _tile(String headline) => find.bySemanticsLabel(RegExp('^${RegExp.escape(headline)},'));

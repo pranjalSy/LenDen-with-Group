@@ -30,7 +30,7 @@ Future<void> showSettleSheet(
     useRootNavigator: true,
     isScrollControlled: true,
     useSafeArea: true,
-    backgroundColor: context.ld.surface,
+    backgroundColor: context.ld.sheet,
     shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(Ld.radiusSheet))),
     builder: (context) => SettleSheet(personId: personId, editing: editing, groupId: groupId),
   );
@@ -70,6 +70,14 @@ class _SettleSheetState extends ConsumerState<SettleSheet> {
   String? _error;
   bool _busy = false;
 
+  /// Saved: the button shows its tick, then [_close] hands back [_result].
+  bool _done = false;
+  _Settled? _result;
+
+  void _close() {
+    if (mounted) Navigator.pop(context, _result);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -92,7 +100,7 @@ class _SettleSheetState extends ConsumerState<SettleSheet> {
     try {
       if (widget.editing != null) {
         await repo.updateSettlement(widget.editing!.id, amount);
-        if (mounted) Navigator.pop(context);
+        if (mounted) setState(() => _done = true);
         return;
       }
       final id = await repo.settle(f.id, amount, groupId: widget.groupId);
@@ -100,7 +108,10 @@ class _SettleSheetState extends ConsumerState<SettleSheet> {
           ? 'Settled ${fmt.format(amount)} with $first'
           : 'Paid ${fmt.format(amount)} to $first';
       if (mounted) {
-        Navigator.pop(context, _Settled(message, () async => repo.deleteEntry(id)));
+        setState(() {
+          _result = _Settled(message, () async => repo.deleteEntry(id));
+          _done = true;
+        });
       }
     } on SettleError catch (e) {
       setState(() => _error = _settleMessage(e, f, balanceBefore));
@@ -277,6 +288,8 @@ class _SettleSheetState extends ConsumerState<SettleSheet> {
                     ? 'Save ${fmt.format(part)}'
                     : (theyOwe ? 'Settle ${fmt.format(part)}' : 'Paid back ${fmt.format(part)}'),
                 busy: _busy,
+                done: _done,
+                onDone: _close,
                 onPressed: () => _save(f, part!, before),
               ),
               if (part < owed) ...<Widget>[
@@ -293,6 +306,8 @@ class _SettleSheetState extends ConsumerState<SettleSheet> {
                 label: fullLabel,
                 icon: Icons.done_all_rounded,
                 busy: _busy,
+                done: _done,
+                onDone: _close,
                 onPressed: owed.isZero || error != null ? null : () => _save(f, owed, before),
               ),
             ],

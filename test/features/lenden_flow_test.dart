@@ -73,12 +73,12 @@ void main() {
 
     // Home: totals and the tile under Today.
     expect(find.text("Overall, you'll get"), findsOneWidget);
-    expect(find.text('You gave Rahul'), findsOneWidget);
+    expect(_tile('You gave Rahul'), findsOneWidget);
     expect(find.text('Dinner'), findsOneWidget);
     expect(find.text('Today'), findsOneWidget);
 
     // Tapping the tile opens Rahul's ledger.
-    await t.tap(find.text('You gave Rahul'));
+    await t.tap(_tile('You gave Rahul'));
     await settle(t);
     expect(find.text('Rahul owes you'), findsOneWidget);
     await t.tap(find.byIcon(Icons.arrow_back_rounded));
@@ -118,18 +118,18 @@ void main() {
   testWidgets('swipe Delete removes the entry and Undo brings it back', (t) async {
     final env = await openApp(t);
     await addLent(t, amount: '300', name: 'Priya');
-    expect(find.text('You gave Priya'), findsOneWidget);
+    expect(_tile('You gave Priya'), findsOneWidget);
 
-    await t.drag(find.text('You gave Priya'), const Offset(-120, 0));
+    await t.drag(_tile('You gave Priya'), const Offset(-120, 0));
     await t.pumpAndSettle();
     await t.tap(find.text('Delete'));
     await settle(t);
-    expect(find.text('You gave Priya'), findsNothing);
+    expect(_tile('You gave Priya'), findsNothing);
     expect(find.text("Deleted Priya's ₹300"), findsOneWidget);
 
     await t.tap(find.text('Undo'));
     await settle(t);
-    expect(find.text('You gave Priya'), findsOneWidget);
+    expect(_tile('You gave Priya'), findsOneWidget);
     await t.pump(const Duration(seconds: 3));
     await env.done(t);
   });
@@ -138,7 +138,7 @@ void main() {
     final env = await openApp(t);
     await addLent(t, amount: '150', name: 'Amit');
 
-    await t.drag(find.text('You gave Amit'), const Offset(-120, 0));
+    await t.drag(_tile('You gave Amit'), const Offset(-120, 0));
     await t.pumpAndSettle();
     await t.tap(find.text('Edit'));
     await settle(t);
@@ -149,9 +149,9 @@ void main() {
     await settle(t);
     expect(find.text('+₹175'), findsWidgets);
 
-    await t.drag(find.text('You gave Amit'), const Offset(-500, 0));
+    await t.drag(_tile('You gave Amit'), const Offset(-500, 0));
     await settle(t);
-    expect(find.text('You gave Amit'), findsNothing);
+    expect(_tile('You gave Amit'), findsNothing);
     await t.pump(const Duration(seconds: 6));
     await env.done(t);
   });
@@ -192,13 +192,13 @@ void settleTests() {
     await t.tap(find.text('Settle ₹500'));
     await settle(t);
     expect(find.text('Settled ₹500 with Rahul'), findsOneWidget);
-    expect(find.text('Rahul paid you back'), findsOneWidget);
+    expect(_tile('Rahul paid you back'), findsOneWidget);
     expect(find.bySemanticsLabel('₹700'), findsWidgets);
 
     await t.tap(find.text('Undo'));
     await settle(t);
     expect(find.text('Settlement undone'), findsOneWidget);
-    expect(find.text('Rahul paid you back'), findsNothing);
+    expect(_tile('Rahul paid you back'), findsNothing);
 
     await t.tap(find.text('Settle up'));
     await t.pumpAndSettle();
@@ -221,7 +221,7 @@ void settleTests() {
     await t.tap(find.text('Paid back ₹200'));
     await settle(t);
     expect(find.text('Paid ₹200 to Rahul'), findsOneWidget);
-    expect(find.text('You paid Rahul back'), findsOneWidget);
+    expect(_tile('You paid Rahul back'), findsOneWidget);
     await t.pump(const Duration(seconds: 6));
     await env.done(t);
   });
@@ -236,7 +236,7 @@ void settleTests() {
     await settle(t);
     await t.pump(const Duration(seconds: 6));
 
-    await t.drag(find.text('Rahul paid you back'), const Offset(-120, 0));
+    await t.drag(_tile('Rahul paid you back'), const Offset(-120, 0));
     await t.pumpAndSettle();
     await t.tap(find.text('Edit'));
     await t.pumpAndSettle();
@@ -282,3 +282,7 @@ void deleteFriendTests() {
     await env.done(t);
   });
 }
+
+/// An entry tile by what a screen reader hears ("You gave Rahul, ..."): the
+/// tile itself shows only the name.
+Finder _tile(String headline) => find.bySemanticsLabel(RegExp('^${RegExp.escape(headline)},'));

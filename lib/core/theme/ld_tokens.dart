@@ -9,6 +9,7 @@ class LdColors extends ThemeExtension<LdColors> {
     required this.bg,
     required this.surface,
     required this.surface2,
+    required this.sheet,
     required this.surface3,
     required this.hairline,
     required this.borderControl,
@@ -46,6 +47,8 @@ class LdColors extends ThemeExtension<LdColors> {
   final Color surface;
   /// Sheets and dialogs, the PIN pad ground, the solid fallback of glass.
   final Color surface2;
+  /// Bottom sheets and dialogs. In dark it is one step lighter than surface, because what sits higher is closer to the light: bg < surface < sheet. Amounts on it: 5.1:1 or more in dark.
+  final Color sheet;
   /// Filled inputs, chips, segmented controls, PIN keys. Text on it is text or text-secondary; amounts on it are text, never owe (4.4:1 in light).
   final Color surface3;
   /// 1px dividers between rows and the edge of cards. Decorative only.
@@ -58,9 +61,9 @@ class LdColors extends ThemeExtension<LdColors> {
   final Color textSecondary;
   /// Placeholders and non-essential hints, set smaller than text-secondary (caption or micro), because in light the two are close in tone (1.1:1): hierarchy comes from size, not colour. 4.6:1 or more on every surface in light, 4.7:1 or more in dark.
   final Color textTertiary;
-  /// Obsidian jade. The only accent: primary button, add button tint, selected tab, focus ring, links. Text in brand is 6.4:1 or more.
+  /// Obsidian jade. The only accent: primary button, add button tint, selected tab, focus ring, links. Text in brand is 4.5:1 or more (dark: 5.9:1 on bg). In dark it matches owe in depth (equal luminance).
   final Color brand;
-  /// Text and icons on a brand fill: 8:1 light, 10.3:1 dark.
+  /// Text and icons on a brand fill: 8:1 light, 5.9:1 dark.
   final Color onBrand;
   /// Pressed and selected states over surface: the selected tab pill, a ticked split row, the locked share. Never a solid fill for a state.
   final Color brandTint;
@@ -106,6 +109,7 @@ class LdColors extends ThemeExtension<LdColors> {
     bg: Color(0xFFF6F7F5),
     surface: Color(0xFFFFFFFF),
     surface2: Color(0xFFEEF1EF),
+    sheet: Color(0xFFFFFFFF),
     surface3: Color(0xFFE4E8E6),
     hairline: Color(0xFFE1E5E2),
     borderControl: Color(0xFF7E8782),
@@ -141,20 +145,21 @@ class LdColors extends ThemeExtension<LdColors> {
     bg: Color(0xFF000000),
     surface: Color(0xFF0E0E0E),
     surface2: Color(0xFF161616),
+    sheet: Color(0xFF161616),
     surface3: Color(0xFF212121),
     hairline: Color(0xFF262626),
     borderControl: Color(0xFF636363),
     text: Color(0xFFEDEDED),
     textSecondary: Color(0xFFA3A3A3),
     textTertiary: Color(0xFF8A8A8A),
-    brand: Color(0xFF6CC79E),
+    brand: Color(0xFF2B9A6A),
     onBrand: Color(0xFF000000),
-    brandTint: Color(0x246CC79E),
-    get: Color(0xFF6CC79E),
-    owe: Color(0xFFE6A85C),
+    brandTint: Color(0x242B9A6A),
+    get: Color(0xFF2B9A6A),
+    owe: Color(0xFFD46A1F),
     danger: Color(0xFFF27A72),
     dangerTint: Color(0x24F27A72),
-    focus: Color(0xFF6CC79E),
+    focus: Color(0xFF2B9A6A),
     glassFill: Color(0x99141414),
     glassRim: Color(0x29FFFFFF),
     glassRimLow: Color(0x0AFFFFFF),
@@ -182,6 +187,7 @@ class LdColors extends ThemeExtension<LdColors> {
       bg: Color.lerp(bg, other.bg, t)!,
       surface: Color.lerp(surface, other.surface, t)!,
       surface2: Color.lerp(surface2, other.surface2, t)!,
+      sheet: Color.lerp(sheet, other.sheet, t)!,
       surface3: Color.lerp(surface3, other.surface3, t)!,
       hairline: Color.lerp(hairline, other.hairline, t)!,
       borderControl: Color.lerp(borderControl, other.borderControl, t)!,

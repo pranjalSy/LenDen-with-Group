@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -56,6 +57,15 @@ class _LenDenAppState extends ConsumerState<LenDenApp> {
       darkTheme: buildLdTheme(Brightness.dark),
       themeMode: mode,
       routerConfig: _router,
+      // Always ask the app about back. Left to itself, Flutter tells Android
+      // after a tab change that nothing here handles back (the tab's own
+      // navigator has one page), and one press then closes the app before
+      // AppShell can go to Home or ask first. When nobody handles a press,
+      // Flutter closes the app itself, as before.
+      onNavigationNotification: (_) {
+        SystemNavigator.setFrameworkHandlesBack(true);
+        return true;
+      },
     );
   }
 }

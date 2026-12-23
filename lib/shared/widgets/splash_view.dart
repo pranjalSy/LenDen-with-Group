@@ -2,19 +2,22 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/ld_tokens.dart';
 import 'logo_mark.dart';
-import 'wordmark.dart';
 
 /// The splash as Flutter draws it (design section "splash"): the app
 /// background, the mark in the middle and the LenDen wordmark at the bottom.
 /// It matches Android's own splash (res/drawable/splash_icon.xml and
 /// splash_branding.png), so the hand-over from Android to the app is seamless.
+///
+/// The wordmark is the very same picture Android shows (both are drawn by
+/// tool/gen_icons_test.dart), not live text: the app doesn't bundle Roboto, so
+/// text fell back to the phone's own font and the word visibly changed at the
+/// hand-over.
 class SplashView extends StatelessWidget {
   const SplashView({super.key});
 
-  /// Wordmark size, and where Android puts its branding image: an 80 dp box
-  /// 60 dp above the bottom, with the word in its middle.
-  static const double wordSize = 22;
-  static const double bottomGap = 60 + (80 - 28) / 2;
+  /// Android's branding image: a 200 x 80 dp box, 60 dp above the bottom.
+  static const Size brandingSize = Size(200, 80);
+  static const double bottomGap = 60;
 
   @override
   Widget build(BuildContext context) {
@@ -30,17 +33,18 @@ class SplashView extends StatelessWidget {
             left: 0,
             right: 0,
             bottom: bottomGap,
-            child: Wordmark(
-              textAlign: TextAlign.center,
-              brand: c.brand,
-              style: TextStyle(
-                fontFamily: 'Roboto',
-                fontSize: wordSize,
-                height: 28 / 22,
-                fontWeight: FontWeight.w600,
-                letterSpacing: -0.2,
-                color: c.text,
-                decoration: TextDecoration.none,
+            height: brandingSize.height,
+            child: Center(
+              child: Semantics(
+                label: 'LenDen',
+                header: true,
+                child: Image.asset(
+                  dark ? 'assets/splash/branding_dark.png' : 'assets/splash/branding_light.png',
+                  width: brandingSize.width,
+                  height: brandingSize.height,
+                  excludeFromSemantics: true,
+                  gaplessPlayback: true,
+                ),
               ),
             ),
           ),

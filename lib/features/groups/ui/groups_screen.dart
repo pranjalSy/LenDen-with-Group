@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import '../../../core/money/money.dart';
 import '../../../core/settings/app_settings.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../ads/ads.dart';
 import '../../../shared/widgets/amount_text.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/ld_card.dart';
@@ -13,6 +14,7 @@ import '../../../shared/widgets/screen_scaffold.dart';
 import '../data/groups_repository.dart';
 import '../logic/groups_providers.dart';
 import 'group_icon.dart';
+import '../../../shared/widgets/amount_slot.dart';
 
 /// Groups tab (screen 6): every saved group as its own tile, with what the
 /// user gets from that group's bills.
@@ -57,6 +59,7 @@ class GroupsScreen extends ConsumerWidget {
               padding: const EdgeInsets.only(bottom: Ld.spaceTile),
               child: _GroupTile(group: g, onTap: () => context.push('/groups/${g.id}')),
             ),
+          const AdBanner(),
         ],
       ],
     );
@@ -130,7 +133,7 @@ class _GroupTile extends ConsumerWidget {
                   ),
                 ),
                 const SizedBox(width: Ld.space3),
-                Flexible(
+                AmountSlot(
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
                     alignment: Alignment.centerRight,

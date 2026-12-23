@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="ld_bg">#000000</color>
-    <color name="ld_brand">#6CC79E</color>
+    <color name="ld_brand">#2B9A6A</color>
     <color name="ld_on_brand">#000000</color>
 </resources>

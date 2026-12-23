@@ -12,6 +12,7 @@ import '../../../shared/widgets/ld_card.dart';
 import '../../groups/ui/group_icon.dart';
 import '../data/bills_repository.dart';
 import '../logic/split_providers.dart';
+import '../../../shared/widgets/amount_slot.dart';
 
 /// Bill detail: what was paid, who owes what, and the note. Edit opens the
 /// Group form on this bill; Delete removes the bill and every share.
@@ -277,7 +278,7 @@ class _ShareRow extends ConsumerWidget {
                     ],
                   ),
                 ),
-                Flexible(
+                AmountSlot(
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
                     alignment: Alignment.centerRight,

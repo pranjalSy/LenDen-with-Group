@@ -47,7 +47,7 @@ class WelcomeScreen extends StatelessWidget {
         const SizedBox(height: Ld.space6),
         point(Icons.handshake_rounded, 'Track what you lent and borrowed', 'Every friend, one clear balance.'),
         point(Icons.call_split_rounded, 'Split bills with your groups', "Even when someone didn't come."),
-        point(Icons.lock_rounded, 'Everything stays on this phone', 'No account, no internet, no cloud.'),
+        point(Icons.lock_rounded, 'Your entries stay on this phone', 'No account, no cloud.'),
       ]),
     );
   }

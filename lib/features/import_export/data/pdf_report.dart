@@ -29,7 +29,12 @@ class PdfReport {
   final pw.Font regular;
   final pw.Font bold;
 
+  /// Brand green, for the D in LenDen.
   static const PdfColor _green = PdfColor.fromInt(0xFF0F5C45);
+
+  /// "You'll get" amounts: the light theme's get green, as deep as [_amber]
+  /// (5.7:1 and 5.2:1 on white) so neither looks louder.
+  static const PdfColor _get = PdfColor.fromInt(0xFF0D7550);
   static const PdfColor _amber = PdfColor.fromInt(0xFFA15C07);
   static const PdfColor _muted = PdfColor.fromInt(0xFF5E6762);
   static const PdfColor _line = PdfColor.fromInt(0xFFE2E6E3);
@@ -92,7 +97,7 @@ class PdfReport {
         ]);
 
     String word(Money b) => b.isPositive ? "You'll get" : (b.isNegative ? 'You owe' : 'Settled');
-    PdfColor color(Money b) => b.isPositive ? _green : (b.isNegative ? _amber : _muted);
+    PdfColor color(Money b) => b.isPositive ? _get : (b.isNegative ? _amber : _muted);
 
     pw.Widget summary() => pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: <pw.Widget>[
           pw.Text('Summary', style: pw.TextStyle(font: bold, fontSize: 14)),
@@ -113,7 +118,7 @@ class PdfReport {
           pw.Row(mainAxisAlignment: pw.MainAxisAlignment.end, children: <pw.Widget>[
             pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.end, children: <pw.Widget>[
               pw.Text("You'll get ${money(get)} from $getFrom ${getFrom == 1 ? 'friend' : 'friends'}",
-                  style: const pw.TextStyle(fontSize: 10, color: _green)),
+                  style: const pw.TextStyle(fontSize: 10, color: _get)),
               pw.Text('You owe ${money(owe)} to $oweTo ${oweTo == 1 ? 'friend' : 'friends'}',
                   style: const pw.TextStyle(fontSize: 10, color: _amber)),
               pw.SizedBox(height: 2),
@@ -184,7 +189,7 @@ class PdfReport {
       pageFormat: PdfPageFormat.a4,
       margin: const pw.EdgeInsets.all(36),
       footer: (context) => pw.Row(children: <pw.Widget>[
-        pw.Text('Made with LenDen · everything stays on your phone', style: const pw.TextStyle(fontSize: 8, color: _muted)),
+        pw.Text('Made with LenDen', style: const pw.TextStyle(fontSize: 8, color: _muted)),
         pw.Spacer(),
         pw.Text('Page ${context.pageNumber} of ${context.pagesCount}',
             style: const pw.TextStyle(fontSize: 8, color: _muted)),

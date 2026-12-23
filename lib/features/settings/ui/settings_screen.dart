@@ -11,10 +11,12 @@ import '../../../shared/widgets/entry_list.dart';
 import '../../../shared/widgets/ld_card.dart';
 import '../../../shared/widgets/screen_scaffold.dart';
 import '../../../shared/widgets/text_dialog.dart';
+import '../../ads/ads.dart';
 import '../../contacts/data/phone_contacts.dart';
 import '../../contacts/logic/contacts_providers.dart';
 import '../../import_export/ui/import_screen.dart';
 import '../../import_export/ui/pdf_export.dart';
+import '../../../shared/widgets/amount_slot.dart';
 
 /// The app version shown at the bottom (pubspec.yaml).
 const String kAppVersion = '1.0.0';
@@ -56,7 +58,7 @@ class SettingsScreen extends ConsumerWidget {
       context: context,
       useRootNavigator: true,
       useSafeArea: true,
-      backgroundColor: c.surface,
+      backgroundColor: c.sheet,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(Ld.radiusSheet))),
       builder: (context) => ListView(
         shrinkWrap: true,
@@ -97,6 +99,9 @@ class SettingsScreen extends ConsumerWidget {
       ThemeMode.light: 'Light',
       ThemeMode.dark: 'Dark',
     };
+    const glassNames = <GlassLevel, String>{GlassLevel.frosted: 'Frosted', GlassLevel.solid: 'Solid'};
+    // Weak phones and high contrast never get the blur, whatever was picked.
+    final alwaysSolid = ref.watch(solidGlassProvider) || MediaQuery.highContrastOf(context);
     String numberLabel(NumberStyle st) =>
         MoneyFormatter(style: st, currencyCode: s.currencyCode).number(const Money.units(100000));
 
@@ -157,16 +162,39 @@ class SettingsScreen extends ConsumerWidget {
         ),
         const _Section('Appearance'),
         LdCard(
-          child: _Row(
-            icon: Icons.contrast_rounded,
-            label: 'Theme',
-            value: themeNames[s.themeMode]!,
-            onTap: () async {
-              final v = await _choose(context, 'Theme', <(ThemeMode, String)>[
-                for (final e in themeNames.entries) (e.key, e.value),
-              ], s.themeMode);
-              if (v != null) await n.setThemeMode(v);
-            },
+          child: Column(
+            children: <Widget>[
+              _Row(
+                icon: Icons.contrast_rounded,
+                label: 'Theme',
+                value: themeNames[s.themeMode]!,
+                onTap: () async {
+                  final v = await _choose(context, 'Theme', <(ThemeMode, String)>[
+                    for (final e in themeNames.entries) (e.key, e.value),
+                  ], s.themeMode);
+                  if (v != null) await n.setThemeMode(v);
+                },
+              ),
+              _divider(c),
+              _Row(
+                icon: Icons.blur_on_rounded,
+                label: 'Glass level',
+                sub: alwaysSolid ? 'Always Solid on this phone' : null,
+                value: alwaysSolid ? 'Solid' : glassNames[s.glassLevel]!,
+                onTap: () async {
+                  if (alwaysSolid) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Solid keeps LenDen smooth and easy to read on this phone.')),
+                    );
+                    return;
+                  }
+                  final v = await _choose(context, 'Glass level', <(GlassLevel, String)>[
+                    for (final e in glassNames.entries) (e.key, e.value),
+                  ], s.glassLevel);
+                  if (v != null) await n.setGlassLevel(v);
+                },
+              ),
+            ],
           ),
         ),
         const _Section('Money'),
@@ -248,6 +276,11 @@ class SettingsScreen extends ConsumerWidget {
                   }
                 },
               ),
+              // Only where the law gives the user a choice about ads.
+              if (ref.watch(adChoicesNeededProvider).value ?? false) ...<Widget>[
+                _divider(c),
+                _Row(icon: Icons.ads_click_rounded, label: 'Ad choices', onTap: showAdChoices),
+              ],
             ],
           ),
         ),
@@ -276,7 +309,7 @@ class SettingsScreen extends ConsumerWidget {
             const SizedBox(width: Ld.space1),
             Flexible(
               child: Text(
-                'Everything stays on this phone',
+                'Your entries stay on this phone',
                 textAlign: TextAlign.center,
                 style: LdType.caption.copyWith(color: c.textSecondary),
               ),
@@ -375,7 +408,9 @@ class _Row extends StatelessWidget {
                 ),
                 if (value != null && value!.isNotEmpty) ...<Widget>[
                   const SizedBox(width: Ld.space2),
-                  Flexible(
+                  // Not Flexible: next to the Expanded label it took half the
+                  // row, so "System >" sat in the middle and labels wrapped.
+                  AmountSlot(
                     child: Text(
                       value!,
                       maxLines: 1,

@@ -3,12 +3,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/money/money.dart';
+import '../../../core/money/money_format.dart';
 import '../../../core/settings/app_settings.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/amount_text.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/entry_list.dart';
 import '../../../shared/widgets/ld_card.dart';
+import '../../../shared/widgets/rise_in.dart';
 import '../../../shared/widgets/screen_scaffold.dart';
 import '../../../shared/widgets/step_frame.dart';
 import '../../lenden/data/lenden_repository.dart';
@@ -16,6 +18,7 @@ import '../../lenden/logic/lenden_providers.dart';
 import '../data/phone_contacts.dart';
 import '../logic/contacts_providers.dart';
 import 'contact_pick.dart';
+import '../../../shared/widgets/amount_slot.dart';
 
 /// Contacts tab (screen 3): a search bar that stays on top, Recent (5,
 /// sideways), then friends and phone contacts A to Z. Without contacts
@@ -28,8 +31,45 @@ class ContactsScreen extends ConsumerStatefulWidget {
 }
 
 class _ContactsScreenState extends ConsumerState<ContactsScreen> {
+  // The list lines, kept until the contacts or the search change, so that
+  // other rebuilds don't sort through every contact again.
+  List<ContactRow>? _itemsFrom;
+  String _itemsQ = '';
+  int _shownRows = 0;
+  List<_Item> _items = const <_Item>[];
+
+  /// Flat list for a lazy sliver: letter headers, then rows.
+  void _buildItems(List<ContactRow> all) {
+    if (identical(all, _itemsFrom) && _q == _itemsQ) return;
+    _itemsFrom = all;
+    _itemsQ = _q;
+    final rows = all.where((r) => matchesSearch(_q, r.name, r.phone)).toList();
+    final letters = <String>[for (final r in rows) _letter(r.name)];
+    _shownRows = rows.length;
+    _items = <_Item>[
+      for (var i = 0; i < rows.length; i++) ...<_Item>[
+        if (i == 0 || letters[i - 1] != letters[i]) _Item.letter(letters[i]),
+        _Item.row(rows[i]),
+      ],
+    ];
+  }
+
   final _search = TextEditingController();
+  final _scroll = ScrollController();
   String _q = '';
+
+  /// Height of the title row above the pinned search bar.
+  static const double _titleExtent = Ld.space3 + 48;
+
+  /// New search text: show results from the top. Without this the list kept
+  /// the old scroll offset, so a shorter result list jumped and its first
+  /// rows hid under the search bar. The search bar stays where it is.
+  void _setQuery(String q) {
+    setState(() => _q = q);
+    if (!_scroll.hasClients) return;
+    final top = _titleExtent.clamp(0.0, _scroll.position.maxScrollExtent);
+    if (_scroll.offset > top) _scroll.jumpTo(top);
+  }
   late final AppLifecycleListener _life;
 
   @override
@@ -43,6 +83,7 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
   void dispose() {
     _life.dispose();
     _search.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -68,25 +109,22 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
     final granted = access == ContactsAccess.granted;
     final cardHidden = ref.watch(contactsCardHiddenProvider);
     final recent = ref.watch(recentFriendsProvider).where((f) => matchesSearch(_q, f.name, f.phone)).toList();
-    final all = ref.watch(contactRowsProvider);
-    final rows = all.where((r) => matchesSearch(_q, r.name, r.phone)).toList();
+    // Nothing until everything is read: no false "No friends yet", and no
+    // short friends list that jumps when the phone's contacts arrive.
+    final ready = ref.watch(contactsReadyProvider);
+    final all = ready ? ref.watch(contactRowsProvider) : const <ContactRow>[];
     final bottom = MediaQuery.paddingOf(context).bottom;
-
-    // Flat list for a lazy sliver: letter headers, then rows; each row knows
-    // if it starts or ends its letter's card.
-    final items = <_Item>[];
-    for (var i = 0; i < rows.length; i++) {
-      final l = _letter(rows[i].name);
-      final first = i == 0 || _letter(rows[i - 1].name) != l;
-      final last = i == rows.length - 1 || _letter(rows[i + 1].name) != l;
-      if (first) items.add(_Item.letter(l));
-      items.add(_Item.row(rows[i], first: first, last: last));
-    }
+    _buildItems(all);
+    final items = _items;
+    final format = ref.watch(moneyFormatterProvider);
 
     return Scaffold(
       body: SafeArea(
         bottom: false,
         child: CustomScrollView(
+          controller: _scroll,
+          // Dragging the list puts the keyboard away, so results aren't hidden.
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           slivers: <Widget>[
             SliverPadding(
               padding: const EdgeInsets.fromLTRB(Ld.space5, Ld.space3, Ld.space5, 0),
@@ -113,12 +151,12 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
                 color: c.bg,
                 child: _SearchField(
                   controller: _search,
-                  hint: granted ? 'Search ${all.length} contacts' : 'Search friends',
-                  onChanged: (v) => setState(() => _q = v.trim()),
-                  onClear: () => setState(() {
+                  hint: !ready ? 'Search' : (granted ? 'Search ${all.length} contacts' : 'Search friends'),
+                  onChanged: (v) => _setQuery(v.trim()),
+                  onClear: () {
                     _search.clear();
-                    _q = '';
-                  }),
+                    _setQuery('');
+                  },
                 ),
               ),
             ),
@@ -135,7 +173,7 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
                         onNotNow: () => ref.read(contactsCardHiddenProvider.notifier).hide(),
                       ),
                     ),
-                  if (all.isEmpty && (granted || cardHidden || access == null))
+                  if (ready && all.isEmpty && (granted || cardHidden))
                     EmptyState(
                       icon: Icons.person_rounded,
                       title: 'No friends yet',
@@ -160,8 +198,8 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
                       ),
                     ),
                   ],
-                  if (all.isNotEmpty) _Section(title: granted ? 'All contacts' : 'Friends', trailing: '${rows.length}'),
-                  if (all.isNotEmpty && rows.isEmpty)
+                  if (all.isNotEmpty) _Section(title: granted ? 'All contacts' : 'Friends', trailing: '$_shownRows'),
+                  if (all.isNotEmpty && _shownRows == 0)
                     Padding(
                       padding: const EdgeInsets.all(Ld.space6),
                       child: Text(
@@ -174,7 +212,7 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
               ),
             ),
             SliverPadding(
-              padding: EdgeInsets.fromLTRB(Ld.space5, 0, Ld.space5, ScreenScaffold.navClearance + bottom),
+              padding: EdgeInsets.fromLTRB(Ld.space5, 0, Ld.space5, ScreenScaffold.navClearance + Ld.space14 + bottom),
               sliver: SliverList.builder(
                 itemCount: items.length,
                 itemBuilder: (context, i) {
@@ -185,10 +223,11 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
                       child: Text(it.letter!, style: LdType.label.copyWith(color: c.textSecondary)),
                     );
                   }
-                  return _CardSlice(
-                    first: it.first,
-                    last: it.last,
-                    child: _ContactRowTile(row: it.row!, onTap: () => _openRow(it.row!)),
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: Ld.spaceTile),
+                    child: RiseIn(
+                      child: _ContactRowTile(row: it.row!, format: format, onTap: () => _openRow(it.row!)),
+                    ),
                   );
                 },
               ),
@@ -200,47 +239,19 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
   }
 }
 
+final RegExp _aToZ = RegExp('[A-Z]');
+
 String _letter(String name) {
   final l = name.characters.first.toUpperCase();
-  return RegExp('[A-Z]').hasMatch(l) ? l : '#';
+  return _aToZ.hasMatch(l) ? l : '#';
 }
 
 class _Item {
-  const _Item.letter(String this.letter) : row = null, first = false, last = false;
-  const _Item.row(ContactRow this.row, {required this.first, required this.last}) : letter = null;
+  const _Item.letter(String this.letter) : row = null;
+  const _Item.row(ContactRow this.row) : letter = null;
 
   final String? letter;
   final ContactRow? row;
-  final bool first;
-  final bool last;
-}
-
-/// One row's piece of its letter's card: rounded top on the first row,
-/// rounded bottom on the last, a hairline between.
-class _CardSlice extends StatelessWidget {
-  const _CardSlice({required this.first, required this.last, required this.child});
-
-  final bool first;
-  final bool last;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.ld;
-    const r = Radius.circular(Ld.radiusCard);
-    final side = BorderSide(color: c.hairline);
-    return Container(
-      decoration: BoxDecoration(
-        color: c.surface,
-        borderRadius: BorderRadius.vertical(top: first ? r : Radius.zero, bottom: last ? r : Radius.zero),
-        border: Border(top: first ? side : BorderSide.none, bottom: side, left: side, right: side),
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.vertical(top: first ? r : Radius.zero, bottom: last ? r : Radius.zero),
-        child: child,
-      ),
-    );
-  }
 }
 
 class _SearchHeader extends SliverPersistentHeaderDelegate {
@@ -445,10 +456,13 @@ class _RecentTile extends StatelessWidget {
   }
 }
 
+/// One contact as its own tile. Hundreds of these pass by in a fast scroll,
+/// so it is kept to few widgets: one box, one tap, no ripple.
 class _ContactRowTile extends StatelessWidget {
-  const _ContactRowTile({required this.row, required this.onTap});
+  const _ContactRowTile({required this.row, required this.format, required this.onTap});
 
   final ContactRow row;
+  final MoneyFormatter format;
   final VoidCallback onTap;
 
   @override
@@ -461,86 +475,74 @@ class _ContactRowTile extends StatelessWidget {
       MoneyDirection.owe => c.owe,
       _ => c.textSecondary,
     };
-    return Consumer(
-      builder: (context, ref, _) {
-        final fmt = ref.watch(moneyFormatterProvider);
-        final label = <String>[
-          row.name,
-          ?row.phone,
-          if (f == null)
-            'add an entry'
-          else if (f.balance.isZero)
-            'Settled'
-          else
-            '${w!.word} ${fmt.format(f.balance.abs())}',
-        ].join(', ');
-        return _tile(context, c, f, w, color, label);
-      },
-    );
-  }
-
-  Widget _tile(
-    BuildContext context,
-    LdColors c,
-    Friend? f,
-    ({String word, MoneyDirection dir})? w,
-    Color color,
-    String label,
-  ) {
+    final label = <String>[
+      row.name,
+      ?row.phone,
+      if (f == null)
+        'add an entry'
+      else if (f.balance.isZero)
+        'Settled'
+      else
+        '${w!.word} ${format.format(f.balance.abs())}',
+    ].join(', ');
     return Semantics(
       container: true,
       button: true,
       label: label,
       onTap: onTap,
       excludeSemantics: true,
-      child: InkWell(
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onTap: onTap,
-        child: ConstrainedBox(
+        child: Container(
           constraints: const BoxConstraints(minHeight: Ld.sizeRow),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: Ld.space4, vertical: Ld.space3),
-            child: Row(
-              children: <Widget>[
-                Avatar(name: row.name),
-                const SizedBox(width: Ld.space3),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Text(
-                        row.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: LdType.rowTitle.copyWith(color: c.text),
-                      ),
-                      if (row.phone != null) Text(row.phone!, style: LdType.caption.copyWith(color: c.textSecondary)),
-                    ],
-                  ),
+          padding: const EdgeInsets.symmetric(horizontal: Ld.space4, vertical: Ld.space3),
+          decoration: BoxDecoration(
+            color: c.surface,
+            borderRadius: BorderRadius.circular(Ld.radiusCard),
+            border: Border.all(color: c.hairline),
+          ),
+          child: Row(
+            children: <Widget>[
+              Avatar(name: row.name),
+              const SizedBox(width: Ld.space3),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      row.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: LdType.rowTitle.copyWith(color: c.text),
+                    ),
+                    if (row.phone != null) Text(row.phone!, style: LdType.caption.copyWith(color: c.textSecondary)),
+                  ],
                 ),
-                if (f == null)
-                  ExcludeSemantics(child: Icon(Icons.add_circle_rounded, color: c.brand, size: 26))
-                else
-                  Flexible(
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerRight,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: <Widget>[
-                          AmountText(
-                            f.balance.abs(),
-                            style: LdType.amount,
-                            direction: w!.dir,
-                            showSign: !f.balance.isZero,
-                            colorAmount: true,
-                          ),
-                          Text(w.word, style: LdType.micro.copyWith(color: color)),
-                        ],
-                      ),
+              ),
+              if (f == null)
+                Icon(Icons.add_circle_rounded, color: c.brand, size: 26)
+              else
+                AmountSlot(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: <Widget>[
+                        AmountText(
+                          f.balance.abs(),
+                          style: LdType.amount,
+                          direction: w!.dir,
+                          showSign: !f.balance.isZero,
+                          colorAmount: true,
+                        ),
+                        Text(w.word, style: LdType.micro.copyWith(color: color)),
+                      ],
                     ),
                   ),
-              ],
-            ),
+                ),
+            ],
           ),
         ),
       ),

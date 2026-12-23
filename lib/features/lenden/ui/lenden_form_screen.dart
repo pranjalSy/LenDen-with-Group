@@ -50,6 +50,9 @@ class _LendenFormScreenState extends ConsumerState<LendenFormScreen> {
   String? _amountError;
   String? _friendError;
   bool _saving = false;
+
+  /// Saved: the button shows its tick, then the form closes.
+  bool _done = false;
   bool _loading = false;
 
   bool get _editing => widget.entryId != null;
@@ -180,7 +183,7 @@ class _LendenFormScreenState extends ConsumerState<LendenFormScreen> {
       } else {
         await repo.addEntry(draft);
       }
-      if (mounted) context.pop();
+      if (mounted) setState(() => _done = true);
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -242,6 +245,7 @@ class _LendenFormScreenState extends ConsumerState<LendenFormScreen> {
                         symbol: fmt.symbol,
                         autofocus: !_editing,
                         error: _amountError != null,
+                        accent: dirColor,
                       ),
                       if (_amountError != null)
                         _error(c, _amountError!)
@@ -256,7 +260,7 @@ class _LendenFormScreenState extends ConsumerState<LendenFormScreen> {
                         ),
                       const SizedBox(height: Ld.space5),
                       _label(c, 'Title', optional: true),
-                      _TextBox(controller: _title, hint: 'Like Dinner or Rent', maxLength: LendenRepository.maxTitle),
+                      _TextBox(controller: _title, hint: 'Like Dinner or Rent', maxLength: LendenRepository.maxTitle, accent: dirColor),
                       const SizedBox(height: Ld.space5),
                       _label(c, gave ? 'Lent to' : 'Borrowed from'),
                       _PickRow(
@@ -284,13 +288,20 @@ class _LendenFormScreenState extends ConsumerState<LendenFormScreen> {
                       ),
                       const SizedBox(height: Ld.space5),
                       _label(c, 'Note', optional: true),
-                      _TextBox(controller: _note, hint: 'Add a note', maxLength: LendenRepository.maxNote, lines: 3),
+                      _TextBox(controller: _note, hint: 'Add a note', maxLength: LendenRepository.maxNote, lines: 3, accent: dirColor),
                     ],
                   ),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(Ld.space5, Ld.space2, Ld.space5, Ld.space4),
-            child: PrimaryButton(label: button, onPressed: _loading ? null : _save, busy: _saving),
+            child: PrimaryButton(
+              label: button,
+              onPressed: _loading ? null : _save,
+              busy: _saving,
+              done: _done,
+              onDone: () => context.pop(),
+              color: dirColor,
+            ),
           ),
         ]),
       ),
@@ -361,12 +372,21 @@ class _Segment extends StatelessWidget {
 }
 
 class _AmountField extends StatelessWidget {
-  const _AmountField({required this.controller, required this.symbol, required this.autofocus, required this.error});
+  const _AmountField({
+    required this.controller,
+    required this.symbol,
+    required this.autofocus,
+    required this.error,
+    required this.accent,
+  });
 
   final TextEditingController controller;
   final String symbol;
   final bool autofocus;
   final bool error;
+
+  /// Lent (get) or Borrowed (owe) colour for the cursor and focus border.
+  final Color accent;
 
   @override
   Widget build(BuildContext context) {
@@ -381,7 +401,7 @@ class _AmountField extends StatelessWidget {
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
       inputFormatters: <TextInputFormatter>[FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')), LengthLimitingTextInputFormatter(16)],
       style: LdType.hero.copyWith(color: c.text),
-      cursorColor: c.brand,
+      cursorColor: accent,
       decoration: InputDecoration(
         prefixIcon: Padding(
           padding: const EdgeInsets.only(left: Ld.space4, right: Ld.space1),
@@ -393,21 +413,30 @@ class _AmountField extends StatelessWidget {
         filled: true,
         fillColor: c.surface3,
         contentPadding: const EdgeInsets.symmetric(horizontal: Ld.space4, vertical: Ld.space4),
-        border: border(c.brand, 0),
+        border: border(accent, 0),
         enabledBorder: border(c.danger, error ? 2 : 0),
-        focusedBorder: border(error ? c.danger : c.brand, 2),
+        focusedBorder: border(error ? c.danger : accent, 2),
       ),
     );
   }
 }
 
 class _TextBox extends StatelessWidget {
-  const _TextBox({required this.controller, required this.hint, required this.maxLength, this.lines = 1});
+  const _TextBox({
+    required this.controller,
+    required this.hint,
+    required this.maxLength,
+    required this.accent,
+    this.lines = 1,
+  });
 
   final TextEditingController controller;
   final String hint;
   final int maxLength;
   final int lines;
+
+  /// Cursor and focus border colour, as for the amount.
+  final Color accent;
 
   @override
   Widget build(BuildContext context) {
@@ -419,7 +448,7 @@ class _TextBox extends StatelessWidget {
       maxLines: lines,
       textCapitalization: TextCapitalization.sentences,
       style: LdType.body.copyWith(color: c.text),
-      cursorColor: c.brand,
+      cursorColor: accent,
       decoration: InputDecoration(
         hintText: hint,
         hintStyle: LdType.body.copyWith(color: c.textTertiary),
@@ -430,7 +459,7 @@ class _TextBox extends StatelessWidget {
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(Ld.radiusChip), borderSide: BorderSide.none),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(Ld.radiusChip),
-          borderSide: BorderSide(color: c.brand, width: 2),
+          borderSide: BorderSide(color: accent, width: 2),
         ),
       ),
     );

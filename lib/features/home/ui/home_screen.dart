@@ -11,6 +11,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/amount_text.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/entry_list.dart';
+import '../../ads/ads.dart';
 import '../../lenden/data/lenden_repository.dart';
 import '../../lenden/logic/entry_actions.dart';
 import '../../lenden/logic/lenden_providers.dart';
@@ -58,7 +59,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           style: LdType.caption.copyWith(color: c.textSecondary),
         ),
         const SizedBox(height: Ld.space1),
-        AmountText(overall.abs(), style: LdType.hero, smallSymbol: true, direction: dir, showSign: true),
+        AmountText(overall.abs(), style: LdType.hero, smallSymbol: true, direction: dir, showSign: true, roll: true),
         const SizedBox(height: Ld.space5),
         _SplitCard(totals: t),
         const SizedBox(height: Ld.space6),
@@ -79,7 +80,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             message: 'Tap + to add money you gave or took.',
           )
         else
-          EntryDayList(
+          ...entryDayTiles(
             items: items,
             now: now,
             // A Bill tile opens its group, or the friend if it has none (PRD).
@@ -89,6 +90,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             onEdit: (e) => editEntry(context, e),
             onDelete: (e) => deleteEntryWithUndo(context, ref, e, onHome: true),
           ),
+        const AdBanner(),
       ],
     );
   }
@@ -123,7 +125,7 @@ class _SplitCard extends StatelessWidget {
                 FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerLeft,
-                  child: AmountText(amount, style: LdType.figure, smallSymbol: true),
+                  child: AmountText(amount, style: LdType.figure, smallSymbol: true, roll: true),
                 ),
                 const SizedBox(height: 2),
                 Text(sub, style: LdType.caption.copyWith(color: c.textSecondary)),

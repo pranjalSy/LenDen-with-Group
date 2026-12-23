@@ -69,6 +69,9 @@ ThemeData buildLdTheme(Brightness brightness) {
       systemOverlayStyle: overlay,
       titleTextStyle: s(LdType.headline, c.text),
     ),
+    // What sits higher is lighter in dark: bg < surface (cards) < sheet.
+    bottomSheetTheme: BottomSheetThemeData(backgroundColor: c.sheet, modalBackgroundColor: c.sheet),
+    dialogTheme: DialogThemeData(backgroundColor: c.sheet),
     dividerTheme: DividerThemeData(color: c.hairline, thickness: 1, space: 1),
     iconTheme: IconThemeData(color: c.text, size: 24),
     filledButtonTheme: FilledButtonThemeData(

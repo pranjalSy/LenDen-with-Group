@@ -12,6 +12,7 @@ import '../../features/lenden/logic/lenden_providers.dart';
 import 'amount_text.dart';
 import 'ld_card.dart';
 import 'swipe_actions.dart';
+import 'amount_slot.dart';
 
 /// A round avatar with a friend's initials.
 class Avatar extends StatelessWidget {
@@ -20,8 +21,17 @@ class Avatar extends StatelessWidget {
   final String name;
   final double size;
 
+  static final RegExp _spaces = RegExp(r'\s+');
+  static final RegExp _punctuation = RegExp(r'\p{P}', unicode: true);
+
   static String initials(String name) {
-    final parts = name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+    // Punctuation is dropped first: "Sunny (Rajkot)" gives "SR", not "S(".
+    final parts = name
+        .trim()
+        .split(_spaces)
+        .map((p) => p.replaceAll(_punctuation, ''))
+        .where((p) => p.isNotEmpty)
+        .toList();
     if (parts.isEmpty) return '?';
     final first = parts.first.characters.first;
     final second = parts.length > 1 ? parts.last.characters.first : '';
@@ -211,50 +221,43 @@ class MonthSummary extends StatelessWidget {
   }
 }
 
-/// Entries as separate tiles, grouped under day headers with each day's net.
-class EntryDayList extends ConsumerWidget {
-  const EntryDayList({super.key, required this.items, this.onTap, this.onEdit, this.onDelete, this.now});
-
-  final List<EntryItem> items;
-  final ValueChanged<EntryItem>? onTap;
-
-  /// With both set, tiles swipe right to left to show Edit and Delete.
-  final ValueChanged<EntryItem>? onEdit;
-  final ValueChanged<EntryItem>? onDelete;
-  final DateTime? now;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final today = now ?? DateTime.now();
-    final days = <String, List<EntryItem>>{};
-    for (final e in items) {
-      (days[e.row.date] ??= <EntryItem>[]).add(e);
-    }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
-        for (final day in days.entries) ...<Widget>[
-          _DayHeader(label: LdDates.dayLabel(LdDates.fromDb(day.key), today), items: day.value),
-          for (final e in day.value)
-            Padding(
-              padding: const EdgeInsets.only(bottom: Ld.spaceTile),
-              child: onEdit != null && onDelete != null
-                  ? SwipeActions(
-                      key: ValueKey<String>(e.id),
-                      onEdit: () => onEdit!(e),
-                      onDelete: () => onDelete!(e),
-                      child: EntryTile(item: e, onTap: onTap == null ? null : () => onTap!(e)),
-                    )
-                  : EntryTile(item: e, onTap: onTap == null ? null : () => onTap!(e)),
-            ),
-        ],
-      ],
-    );
+/// Day headers and entry tiles, newest day first, to spread into a
+/// [ListView]'s children. As separate children only the tiles near the screen
+/// are built and laid out, so a month with hundreds of entries stays fast.
+/// With both [onEdit] and [onDelete], tiles swipe right to left for them.
+List<Widget> entryDayTiles({
+  required List<EntryItem> items,
+  required DateTime now,
+  ValueChanged<EntryItem>? onTap,
+  ValueChanged<EntryItem>? onEdit,
+  ValueChanged<EntryItem>? onDelete,
+}) {
+  final days = <String, List<EntryItem>>{};
+  for (final e in items) {
+    (days[e.row.date] ??= <EntryItem>[]).add(e);
   }
+  Widget tile(EntryItem e) => EntryTile(item: e, onTap: onTap == null ? null : () => onTap(e));
+  return <Widget>[
+    for (final day in days.entries) ...<Widget>[
+      _DayHeader(
+        key: ValueKey<String>('day-${day.key}'),
+        label: LdDates.dayLabel(LdDates.fromDb(day.key), now),
+        items: day.value,
+      ),
+      for (final e in day.value)
+        Padding(
+          key: ValueKey<String>('entry-${e.id}'),
+          padding: const EdgeInsets.only(bottom: Ld.spaceTile),
+          child: onEdit != null && onDelete != null
+              ? SwipeActions(onEdit: () => onEdit(e), onDelete: () => onDelete(e), child: tile(e))
+              : tile(e),
+        ),
+    ],
+  ];
 }
 
 class _DayHeader extends StatelessWidget {
-  const _DayHeader({required this.label, required this.items});
+  const _DayHeader({super.key, required this.label, required this.items});
 
   final String label;
   final List<EntryItem> items;
@@ -280,7 +283,7 @@ class _DayHeader extends StatelessWidget {
           if (normal.isEmpty)
             Text('Settled', style: LdType.caption.copyWith(color: c.textSecondary))
           else
-            Flexible(
+            AmountSlot(
               child: FittedBox(
                 fit: BoxFit.scaleDown,
                 alignment: Alignment.centerRight,
@@ -301,14 +304,18 @@ class _DayHeader extends StatelessWidget {
   }
 }
 
-/// One entry: a direction badge, "You gave Rahul", its title, the amount.
+/// One entry: a direction badge, the friend's name, its title, the amount.
+///
+/// The tile shows only the name ("Asha"); direction is in the arrow, colour
+/// and sign. Screen readers still hear the whole [headline].
 class EntryTile extends ConsumerWidget {
   const EntryTile({super.key, required this.item, this.onTap});
 
   final EntryItem item;
   final VoidCallback? onTap;
 
-  /// "You gave Rahul": first names, as in the design (screens 2 and 4).
+  /// "You gave Rahul": first names. Spoken by screen readers and used by the
+  /// group screen's settlement rows; the tile itself shows [personName].
   static String headline(EntryItem e) {
     final n = e.personName.split(' ').first;
     if (e.row.isSettlement) {
@@ -377,7 +384,7 @@ class EntryTile extends ConsumerWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
                         Text(
-                          headline(e),
+                          e.personName,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: LdType.rowTitle.copyWith(color: c.text),
@@ -403,7 +410,7 @@ class EntryTile extends ConsumerWidget {
                     ),
                   ),
                   const SizedBox(width: Ld.space3),
-                  Flexible(
+                  AmountSlot(
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
                       alignment: Alignment.centerRight,

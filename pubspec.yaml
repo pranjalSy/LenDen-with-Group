@@ -1,5 +1,5 @@
 name: lenden
-description: "Offline udhaar tracker and group bill split."
+description: "Udhaar tracker and group bill split. Entries stay on the phone."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
@@ -50,6 +50,7 @@ dependencies:
   flutter_contacts: ^2.6.4
   path_provider: ^2.1.6
   path: ^1.9.1
+  google_mobile_ads: ^9.3.0
 
 dev_dependencies:
   flutter_test:
@@ -79,6 +80,8 @@ flutter:
   # default fonts have no ₹. Licence in assets/fonts/pdf/LICENSE.txt.
   assets:
     - assets/fonts/pdf/
+    # The splash wordmark, drawn by tool/gen_icons_test.dart.
+    - assets/splash/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

@@ -1,7 +1,8 @@
 # LenDen
 
-Offline Android app for personal udhaar (money lent to and borrowed from
-friends) and group bill splits. Flutter, Android only, no internet.
+Android app for personal udhaar (money lent to and borrowed from
+friends) and group bill splits. Flutter, Android only. Everything works offline;
+the internet is used only for ads.
 
 - PRD and build plan: https://claude.ai/artifact/1vrkT3YtSSwun7U5UMYNK5
 - TRD: https://claude.ai/artifact/7bEHGmpPoFWDGRZLgUDw7G
@@ -74,7 +75,8 @@ Each feature later gets `data/`, `logic/` and `ui/` folders (see the build plan)
 - `/settings/pin`, `/settings/question`, `/settings/delete` first ask for the current PIN (`ConfirmPinView`, same 5-tries wait as the lock). Delete all data then asks twice and resets the app.
 - CSV backup (`features/import_export`): Export CSV warns that the file isn't encrypted, then shares `lenden-backup-YYYY-MM-DD.csv` (UTF-8 with BOM, TRD v1 plus title, phone, icon_kind, icon_value). Import CSV picks a file (max 10 MB), lists bad lines (nothing written), or previews a Merge (same → skip, changed → your choice, new → add, no id and same friend/day/amount → maybe duplicate) or Replace all; both run in one transaction. Hand-made CSVs with only record_type, person_name, type, amount and date work.
 - PDF report (`import_export/data/pdf_report.dart`): A4, LenDen, your name, date and currency, a summary of every friend's balance with totals, then each friend's entries, newest first. From Settings › Export PDF report (all friends or one) or a friend's ⋯ menu. Roboto from the Flutter SDK (Apache 2.0, has ₹) is bundled in `assets/fonts/pdf/`.
-- Not yet: Glass level.
+- Glass level (Appearance): Frosted (default) or Solid for the nav bar. High contrast, Android 9 or lower and low-RAM phones always get Solid (`solidGlassProvider`, asked from `MainActivity.kt` at startup).
+- Not yet: the Full glass level (a shader; needs profiling on a real phone).
 
 ## Polish (Phase 7)
 
@@ -101,10 +103,12 @@ python tool/gen_tokens.py
 ## Android
 
 - Package id `com.lenden.app`, minSdk 24.
-- No INTERNET permission in the release app (debug and profile keep it for
-  Flutter tooling only).
+- `INTERNET` is only for ads.
 - `allowBackup=false` and data-extraction rules exclude everything.
-- `FLAG_SECURE`: no screenshots, content hidden in Recents.
+- Back: closes the keyboard, then the + menu, then goes from a tab to Home; on Home
+  a second press within 2 seconds leaves the app (`app_shell.dart`).
+- Screenshots are allowed: `FLAG_SECURE` was removed on purpose, so the app's
+  content also shows in Recents.
 - Database: Drift on SQLCipher, selected in `pubspec.yaml` under
   `hooks: user_defines: sqlite3: source: sqlcipher`.
 
@@ -114,3 +118,26 @@ The design uses Geist and Geist Mono (OFL). They are not bundled yet; until
 then the app falls back to Roboto. To add them, put the TTF files in
 `assets/fonts/` and declare the `Geist` and `GeistMono` families in
 `pubspec.yaml`.
+
+## Ads
+
+`lib/features/ads/ads.dart`: one AdMob banner at the end of Home and of Groups; never on the
+lock screen, forms or a friend's ledger. Google's consent form runs first where it is needed,
+requests ask for non-personalised ads, and nothing from the ledger is sent. Tests run with ads off.
+Google's test IDs are used until you set your own (never tap your own live ads):
+
+- App ID: `admobAppId=ca-app-pub-...~...` in `android/gradle.properties`
+- Banner: `--dart-define=ADMOB_BANNER_ID=ca-app-pub-.../...` on the build command
+
+## Release
+
+1. Make the upload key once, and keep the file and passwords somewhere safe outside this folder:
+   `keytool -genkeypair -v -keystore android/upload.jks -alias upload -keyalg RSA -keysize 2048 -validity 10000`
+2. Create `android/key.properties` (ignored by git) with `storeFile=upload.jks`, `storePassword`,
+   `keyAlias=upload` and `keyPassword`. Without it the debug key signs the build and Play refuses it.
+3. `flutter build appbundle --release --dart-define=ADMOB_BANNER_ID=...`
+
+A phone that has a debug-signed LenDen cannot update to this one: export a CSV backup first,
+uninstall, install, import.
+
+Play texts: `docs/privacy-policy.md` and `docs/play-data-safety.md`.

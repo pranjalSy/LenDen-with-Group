@@ -15,6 +15,7 @@ import '../../lenden/ui/settle_sheet.dart';
 import '../data/groups_repository.dart';
 import '../logic/groups_providers.dart';
 import 'group_icon.dart';
+import '../../../shared/widgets/amount_slot.dart';
 
 /// Group detail (screen 7): only this group's numbers. What you'll get,
 /// total spent, your share, what was paid back, each member's amount and
@@ -35,7 +36,7 @@ class GroupDetailScreen extends ConsumerWidget {
         context: context,
         useRootNavigator: true,
         useSafeArea: true,
-        backgroundColor: c.surface,
+        backgroundColor: c.sheet,
         shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(Ld.radiusSheet))),
         builder: (context) => ListView(
           shrinkWrap: true,
@@ -168,7 +169,7 @@ class GroupDetailScreen extends ConsumerWidget {
             const SizedBox(height: Ld.space5),
             Text(heroLabel, style: LdType.caption.copyWith(color: c.textSecondary)),
             const SizedBox(height: Ld.space1),
-            AmountText(net.abs(), style: LdType.hero, smallSymbol: true, direction: dir, showSign: true),
+            AmountText(net.abs(), style: LdType.hero, smallSymbol: true, direction: dir, showSign: true, roll: true),
             const SizedBox(height: Ld.space4),
             LdCard(
               padding: const EdgeInsets.symmetric(vertical: Ld.space3),
@@ -370,7 +371,7 @@ class _MemberLine extends ConsumerWidget {
                   ),
                 ),
                 const SizedBox(width: Ld.space2),
-                Flexible(
+                AmountSlot(
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
                     alignment: Alignment.centerRight,
@@ -429,7 +430,7 @@ class _YouLine extends ConsumerWidget {
                   ],
                 ),
               ),
-              Flexible(
+              AmountSlot(
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerRight,
@@ -514,7 +515,7 @@ class _ActivityTile extends StatelessWidget {
                       ],
                     ),
                   ),
-                  Flexible(
+                  AmountSlot(
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
                       alignment: Alignment.centerRight,

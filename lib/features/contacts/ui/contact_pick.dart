@@ -64,7 +64,7 @@ Future<String?> _pickNumber(BuildContext context, PhoneContact c) {
     context: context,
     useRootNavigator: true,
     useSafeArea: true,
-    backgroundColor: context.ld.surface,
+    backgroundColor: context.ld.sheet,
     shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(Ld.radiusSheet))),
     builder: (context) {
       final cl = context.ld;

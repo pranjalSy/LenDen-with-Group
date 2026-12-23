@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../core/money/money.dart';
 import '../../core/settings/app_settings.dart';
@@ -10,7 +13,7 @@ enum MoneyDirection { get, owe, neutral }
 
 /// An amount in LenDen style: tabular figures, the symbol smaller and in
 /// `text-secondary` for big sizes, and an optional coloured + / − sign.
-class AmountText extends ConsumerWidget {
+class AmountText extends ConsumerStatefulWidget {
   const AmountText(
     this.money, {
     super.key,
@@ -19,6 +22,7 @@ class AmountText extends ConsumerWidget {
     this.showSign = false,
     this.colorAmount = false,
     this.smallSymbol = false,
+    this.roll = false,
   });
 
   final Money money;
@@ -34,39 +38,245 @@ class AmountText extends ConsumerWidget {
   /// Sets the symbol at 60% size in `text-secondary` (hero and figures).
   final bool smallSymbol;
 
+  /// When the amount changes, each digit that changed rolls to its new value
+  /// like an odometer: up when the amount grows, down when it shrinks. For
+  /// totals that stay on screen (Home, a friend, a group), not for list rows,
+  /// whose widgets get reused for other entries.
+  final bool roll;
+
+  /// How long one digit takes to roll.
+  static const Duration rollDuration = Duration(milliseconds: 280);
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<AmountText> createState() => _AmountTextState();
+}
+
+class _AmountTextState extends ConsumerState<AmountText> with SingleTickerProviderStateMixin {
+  /// What a rolling amount shows, and what it rolls from. While its page is
+  /// covered (a form on top) a change waits in [widget.money] and rolls once
+  /// the page is seen again; otherwise it would roll unseen behind the form.
+  late Money _shown = widget.money;
+  Money _from = Money.zero;
+
+  /// 0 → 1 while the digits roll; idle otherwise, when the amount is one
+  /// plain text run (the same spacing as everywhere else).
+  // Made in initState, not lazily: a lazy one would first be created in
+  // dispose() for an amount that never rolled, when TickerMode can no
+  // longer be looked up.
+  late final AnimationController _roll;
+
+  @override
+  void initState() {
+    super.initState();
+    _roll = AnimationController(vsync: this, duration: AmountText.rollDuration);
+  }
+
+  /// This page's route and the routes that hold it in outer navigators (Home
+  /// sits in a tab navigator; forms open on the root one as full-screen
+  /// dialogs). The page is seen only while every one of them is on top.
+  List<ModalRoute<Object?>> _routes = const <ModalRoute<Object?>>[];
+  Listenable? _nav;
+  Timer? _reveal;
+
+  bool get _visible => TickerMode.valuesOf(context).enabled && _routes.every((r) => r.isCurrent);
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!widget.roll) return;
+    _findRoutes();
+    // Told of every push and pop, so a change that waited behind a form rolls
+    // when the form closes.
+    final nav = GoRouter.maybeOf(context)?.routerDelegate;
+    if (nav != _nav) {
+      _nav?.removeListener(_maybeReveal);
+      _nav = nav?..addListener(_maybeReveal);
+    }
+    _maybeReveal();
+  }
+
+  void _findRoutes() {
+    final found = <ModalRoute<Object?>>[];
+    var ctx = context;
+    while (true) {
+      final route = ModalRoute.of(ctx);
+      if (route == null || found.contains(route)) break;
+      found.add(route);
+      // Step out to the navigator that holds this one. Not Navigator.maybeOf:
+      // given a navigator's own context it returns that same navigator, and
+      // the walk would never end.
+      final outer = ctx.findAncestorStateOfType<NavigatorState>();
+      if (outer == null) break;
+      ctx = outer.context;
+    }
+    _routes = found;
+  }
+
+  @override
+  void didUpdateWidget(AmountText old) {
+    super.didUpdateWidget(old);
+    if (!widget.roll) {
+      _shown = widget.money;
+    } else {
+      _maybeReveal();
+    }
+  }
+
+  /// Rolls to [widget.money] when it differs from what is shown and the page
+  /// is seen; after a short beat, so a page coming back from behind a form
+  /// has faded in first.
+  void _maybeReveal() {
+    if (!mounted || !widget.roll || widget.money == _shown) return;
+    _findRoutes();
+    if (!_visible) return;
+    final wait = _routes.length > 1 || _reveal != null ? const Duration(milliseconds: 260) : Duration.zero;
+    _reveal?.cancel();
+    _reveal = Timer(wait, () {
+      _reveal = null;
+      if (!mounted || widget.money == _shown || !_visible) return;
+      setState(() {
+        _from = _shown;
+        _shown = widget.money;
+      });
+      if (MediaQuery.disableAnimationsOf(context)) {
+        _roll.value = 1;
+      } else {
+        _roll.forward(from: 0);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _reveal?.cancel();
+    _nav?.removeListener(_maybeReveal);
+    _roll.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final c = context.ld;
     final f = ref.watch(moneyFormatterProvider);
-    final dirColor = switch (direction) {
+    final w = widget;
+    final dirColor = switch (w.direction) {
       MoneyDirection.get => c.get,
       MoneyDirection.owe => c.owe,
       MoneyDirection.neutral => c.text,
     };
-    final base = style.copyWith(color: colorAmount ? dirColor : c.text);
-    final sign = !showSign || direction == MoneyDirection.neutral || money.isZero
+    final base = w.style.copyWith(color: w.colorAmount ? dirColor : c.text);
+    final sign = !w.showSign || w.direction == MoneyDirection.neutral || w.money.isZero
         ? ''
-        : (direction == MoneyDirection.get ? '+' : '−');
+        : (w.direction == MoneyDirection.get ? '+' : '−');
+    final symbolStyle = w.smallSymbol
+        ? base.copyWith(fontSize: (base.fontSize ?? 16) * 0.6, color: c.textSecondary, fontWeight: FontWeight.w500)
+        : base;
+    final money = w.roll ? _shown : w.money;
     // Screen readers hear "minus" only when the − sign is actually shown.
     final label = '${sign == '−' ? 'minus ' : ''}${f.format(money)}';
-    return Semantics(
-      label: label,
-      excludeSemantics: true,
-      child: Text.rich(
-        TextSpan(
-          children: <InlineSpan>[
-            if (sign.isNotEmpty) TextSpan(text: sign, style: base.copyWith(color: dirColor)),
-            TextSpan(
-              text: f.symbol,
-              style: smallSymbol
-                  ? base.copyWith(fontSize: (base.fontSize ?? 16) * 0.6, color: c.textSecondary, fontWeight: FontWeight.w500)
-                  : base,
-            ),
-            TextSpan(text: f.number(money), style: base),
-          ],
-        ),
-        maxLines: 1,
-        softWrap: false,
+
+    Widget plain(Money m) => Text.rich(
+      TextSpan(
+        children: <InlineSpan>[
+          if (sign.isNotEmpty) TextSpan(text: sign, style: base.copyWith(color: dirColor)),
+          TextSpan(text: f.symbol, style: symbolStyle),
+          TextSpan(text: f.number(m), style: base),
+        ],
+      ),
+      maxLines: 1,
+      softWrap: false,
+    );
+
+    final Widget body = !w.roll
+        ? plain(money)
+        : AnimatedBuilder(
+            animation: _roll,
+            builder: (context, _) {
+              // At rest: one text run, so the digits keep the font's own spacing.
+              if (!_roll.isAnimating) return plain(money);
+              return _Rolling(
+                sign: sign,
+                signStyle: base.copyWith(color: dirColor),
+                symbol: f.symbol,
+                symbolStyle: symbolStyle,
+                from: f.number(_from),
+                to: f.number(_shown),
+                style: base,
+                up: _shown.compareTo(_from) >= 0,
+                t: Curves.easeOutCubic.transform(_roll.value),
+              );
+            },
+          );
+    return Semantics(label: label, excludeSemantics: true, child: body);
+  }
+}
+
+/// The amount mid-roll: digits that changed slide out and in, clipped to the
+/// line; the rest stand still. Places line up from the right, so units stay
+/// units when the amount grows a digit (₹790 to ₹1,290).
+class _Rolling extends StatelessWidget {
+  const _Rolling({
+    required this.sign,
+    required this.signStyle,
+    required this.symbol,
+    required this.symbolStyle,
+    required this.from,
+    required this.to,
+    required this.style,
+    required this.up,
+    required this.t,
+  });
+
+  final String sign;
+  final TextStyle signStyle;
+  final String symbol;
+  final TextStyle symbolStyle;
+  final String from;
+  final String to;
+  final TextStyle style;
+  final bool up;
+  final double t;
+
+  @override
+  Widget build(BuildContext context) {
+    final a = from.characters.toList();
+    final b = to.characters.toList();
+    final n = b.length;
+    final shift = up ? 1.0 : -1.0;
+    Widget ch(String s) => Text(s, style: style, maxLines: 1, softWrap: false);
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerLeft,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.baseline,
+        textBaseline: TextBaseline.alphabetic,
+        children: <Widget>[
+          if (sign.isNotEmpty) Text(sign, style: signStyle),
+          Text(symbol, style: symbolStyle),
+          for (var i = 0; i < n; i++)
+            () {
+              final j = a.length - n + i;
+              final old = j >= 0 ? a[j] : null;
+              if (old == b[i]) return ch(b[i]);
+              return ClipRect(
+                child: Stack(
+                  alignment: Alignment.centerRight,
+                  children: <Widget>[
+                    if (old != null)
+                      FractionalTranslation(
+                        translation: Offset(0, -shift * 0.9 * t),
+                        child: Opacity(opacity: 1 - t, child: ch(old)),
+                      ),
+                    FractionalTranslation(
+                      translation: Offset(0, shift * 0.9 * (1 - t)),
+                      child: Opacity(opacity: t, child: ch(b[i])),
+                    ),
+                  ],
+                ),
+              );
+            }(),
+        ],
       ),
     );
   }

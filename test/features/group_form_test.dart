@@ -82,7 +82,7 @@ void main() {
     await settle(t);
 
     expect(find.text("Overall, you'll get"), findsOneWidget);
-    expect(find.text('You gave Neha'), findsOneWidget);
+    expect(_tile('You gave Neha'), findsOneWidget);
     expect(find.text('Bill'), findsNWidgets(3));
     final bill = await t.runAsync(() => env.db.select(env.db.bills).getSingle());
     expect(bill!.userSharePaise, 20000);
@@ -134,7 +134,7 @@ void main() {
     await t.tap(find.text("Save bill · You'll get ₹800"));
     await settle(t);
 
-    await t.drag(find.text('You gave Priya'), const Offset(-120, 0));
+    await t.drag(_tile('You gave Priya'), const Offset(-120, 0));
     await t.pumpAndSettle();
     await t.tap(find.text('Edit'));
     await settle(t);
@@ -145,8 +145,12 @@ void main() {
     await t.pump();
     await t.tap(find.text("Save bill · You'll get ₹750"));
     await settle(t);
-    expect(find.text('You gave Priya'), findsNothing);
-    expect(find.text('You gave Rahul'), findsOneWidget);
+    expect(_tile('You gave Priya'), findsNothing);
+    expect(_tile('You gave Rahul'), findsOneWidget);
     await env.done(t);
   });
 }
+
+/// An entry tile by what a screen reader hears ("You gave Rahul, ..."): the
+/// tile itself shows only the name.
+Finder _tile(String headline) => find.bySemanticsLabel(RegExp('^${RegExp.escape(headline)},'));

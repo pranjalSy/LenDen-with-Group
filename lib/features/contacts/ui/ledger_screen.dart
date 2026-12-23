@@ -41,7 +41,7 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
       context: context,
       useRootNavigator: true,
       useSafeArea: true,
-      backgroundColor: c.surface,
+      backgroundColor: c.sheet,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(Ld.radiusSheet))),
       builder: (context) => Padding(
         padding: const EdgeInsets.symmetric(vertical: Ld.space4),
@@ -171,7 +171,7 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
             const SizedBox(height: Ld.space5),
             Text(heroLabel, style: LdType.caption.copyWith(color: c.textSecondary)),
             const SizedBox(height: Ld.space1),
-            AmountText(b.abs(), style: LdType.hero, smallSymbol: true, direction: dir, showSign: true),
+            AmountText(b.abs(), style: LdType.hero, smallSymbol: true, direction: dir, showSign: true, roll: true),
             const SizedBox(height: Ld.space4),
             if (b.isZero)
               PrimaryButton(label: 'Add entry', icon: Icons.add_rounded, onPressed: () => _addEntry(friend.id))
@@ -207,7 +207,7 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
                 message: 'Entries you add with $first show up here.',
               )
             else
-              EntryDayList(
+              ...entryDayTiles(
                 items: items,
                 now: now,
                 onEdit: (e) => editEntry(context, e),
