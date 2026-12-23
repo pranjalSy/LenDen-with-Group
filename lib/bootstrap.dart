@@ -18,6 +18,7 @@ import 'features/ads/ads.dart';
 import 'features/lock/logic/lock_logic.dart';
 import 'features/online/network.dart';
 import 'features/online/online_providers.dart';
+import 'features/settings/ui/privacy_screen.dart';
 
 /// Opens the encrypted database, reads the settings, then starts the app.
 /// "Reset app" closes everything, deletes it, and runs this again.
@@ -52,6 +53,7 @@ class _BootstrapState extends State<Bootstrap> with SingleTickerProviderStateMix
   @override
   void initState() {
     super.initState();
+    registerFontLicence();
     _leave = AnimationController(vsync: this, duration: const Duration(milliseconds: 560));
     _start();
   }

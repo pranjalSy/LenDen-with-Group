@@ -82,6 +82,8 @@ flutter:
     - assets/fonts/pdf/
     # The splash wordmark, drawn by tool/gen_icons_test.dart.
     - assets/splash/
+    # Shown in the app (Settings, first screen).
+    - docs/privacy-policy.md
 
   # To add assets to your application, add an assets section, like this:
   # assets:

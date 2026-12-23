@@ -36,7 +36,19 @@ class WelcomeScreen extends StatelessWidget {
           ]),
         );
     return StepFrame(
-      bottom: PrimaryButton(label: 'Get started', onPressed: () => context.push('/onboarding/name')),
+      bottom: Column(mainAxisSize: MainAxisSize.min, children: <Widget>[
+        Text(
+          'LenDen is for people aged 18 and over, and shows ads from Google. By continuing you agree to the privacy policy.',
+          textAlign: TextAlign.center,
+          style: LdType.caption.copyWith(color: c.textSecondary),
+        ),
+        TextButton(
+          onPressed: () => context.push('/onboarding/privacy'),
+          style: TextButton.styleFrom(foregroundColor: c.brand, textStyle: LdType.label, minimumSize: const Size(48, 48)),
+          child: const Text('Read the privacy policy'),
+        ),
+        PrimaryButton(label: 'Get started', onPressed: () => context.push('/onboarding/name')),
+      ]),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: <Widget>[
         const SizedBox(height: Ld.space10),
         const BrandMark(),

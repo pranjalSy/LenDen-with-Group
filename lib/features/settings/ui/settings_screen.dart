@@ -305,6 +305,29 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> with GrowInPart
           style: LdType.caption.copyWith(color: c.textSecondary),
         ),
       ),
+      const _Section('About'),
+      LdCard(
+        child: Column(
+          children: <Widget>[
+            _Row(
+              icon: Icons.privacy_tip_rounded,
+              label: 'Privacy policy',
+              onTap: () => context.push('/settings/privacy'),
+            ),
+            _divider(c),
+            _Row(
+              icon: Icons.description_rounded,
+              label: 'Open source licences',
+              onTap: () => showLicensePage(
+                context: context,
+                useRootNavigator: true,
+                applicationName: 'LenDen',
+                applicationVersion: kAppVersion,
+              ),
+            ),
+          ],
+        ),
+      ),
       const SizedBox(height: Ld.space6),
       LdCard(
         child: _Row(

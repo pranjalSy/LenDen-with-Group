@@ -15,6 +15,7 @@ import '../../features/lenden/ui/lenden_form_screen.dart';
 import '../../features/lock/ui/forgot_pin_screens.dart';
 import '../../features/lock/ui/lock_screen.dart';
 import '../../features/onboarding/ui/onboarding_screens.dart';
+import '../../features/settings/ui/privacy_screen.dart';
 import '../../features/settings/ui/security_screens.dart';
 import '../../features/settings/ui/settings_screen.dart';
 import '../../features/split/ui/bill_detail_screen.dart';
@@ -56,6 +57,7 @@ GoRouter buildRouter({required RouteGuardState Function() state, required Listen
     redirect: (context, st) => guard(state(), st.uri.path),
     routes: <RouteBase>[
       GoRoute(path: '/onboarding/welcome', builder: (context, st) => const WelcomeScreen()),
+      GoRoute(path: '/onboarding/privacy', builder: (context, st) => const PrivacyScreen()),
       GoRoute(path: '/onboarding/name', builder: (context, st) => const NameScreen()),
       GoRoute(path: '/onboarding/pin', builder: (context, st) => const CreatePinScreen()),
       GoRoute(path: '/onboarding/question', builder: (context, st) => const QuestionScreen()),
@@ -133,6 +135,7 @@ GoRouter buildRouter({required RouteGuardState Function() state, required Listen
         path: '/settings/question',
         builder: (context, st) => const ChangeQuestionScreen(),
       ),
+      GoRoute(parentNavigatorKey: rootKey, path: '/settings/privacy', builder: (context, st) => const PrivacyScreen()),
       GoRoute(parentNavigatorKey: rootKey, path: '/settings/delete', builder: (context, st) => const DeleteAllScreen()),
       GoRoute(
         parentNavigatorKey: rootKey,

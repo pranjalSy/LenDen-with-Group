@@ -142,4 +142,5 @@ Google's test IDs are used until you set your own (never tap your own live ads):
 A phone that has a debug-signed LenDen cannot update to this one: export a CSV backup first,
 uninstall, install, import.
 
-Play texts: `docs/privacy-policy.md` and `docs/play-data-safety.md`.
+Play texts: `docs/privacy-policy.md` (also shown in the app) and `docs/play-data-safety.md`.
+What is left to do for privacy and Play: `docs/legal-checklist.md`.
