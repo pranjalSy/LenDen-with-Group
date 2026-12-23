@@ -5,7 +5,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../features/contacts/logic/contacts_providers.dart';
 import '../../features/lenden/ui/entry_form_screen.dart';
 import '../../shared/widgets/glass.dart';
 import '../../shared/widgets/glass_nav_bar.dart';
@@ -31,10 +30,6 @@ class AppShell extends ConsumerStatefulWidget {
 
 class _AppShellState extends ConsumerState<AppShell> with SingleTickerProviderStateMixin {
   bool _menuOpen = false;
-
-  /// Reads the contacts soon after Home is up, so the Contacts tab opens with
-  /// its list ready.
-  Timer? _warmUp;
 
   /// Runs while a second back press leaves the app.
   Timer? _exit;
@@ -82,9 +77,6 @@ class _AppShellState extends ConsumerState<AppShell> with SingleTickerProviderSt
   @override
   void initState() {
     super.initState();
-    _warmUp = Timer(const Duration(milliseconds: 500), () {
-      if (mounted) ref.listenManual(contactsReadyProvider, (_, _) {});
-    });
     _menu = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 260),
@@ -102,7 +94,6 @@ class _AppShellState extends ConsumerState<AppShell> with SingleTickerProviderSt
 
   @override
   void dispose() {
-    _warmUp?.cancel();
     _exit?.cancel();
     for (final a in _items) {
       a.dispose();

@@ -140,6 +140,45 @@ void main() {
     await env.done(t);
   });
 
+  testWidgets('Contacts is built behind Home, never more than a few lines in a frame', (t) async {
+    phone(t);
+    final env = await openApp(t, before: (e) {
+      e.contacts.access = ContactsAccess.granted;
+      e.contacts.contacts = <PhoneContact>[
+        for (var i = 10; i < 70; i++) PhoneContact(id: '$i', name: 'Asha $i', phones: <String>['99876 214$i']),
+      ];
+    });
+    int tiles() => find.byType(RiseIn, skipOffstage: false).evaluate().length;
+    var last = tiles();
+    for (var i = 0; i < 60; i++) {
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 2)));
+      await t.pump(const Duration(milliseconds: 40));
+      expect(tiles() - last, lessThanOrEqualTo(3));
+      last = tiles();
+    }
+    expect(last, greaterThan(8), reason: 'ready before the tab is opened');
+    await t.tap(find.bySemanticsLabel('Contacts'));
+    await t.pump();
+    expect(find.text('Asha 10'), findsOneWidget, reason: 'in view on the very first frame');
+    await settle(t);
+    await env.done(t);
+  });
+
+  testWidgets('Settings is built behind Home, whole on its first frame in view', (t) async {
+    phone(t);
+    final env = await openApp(t);
+    expect(find.text('Change PIN', skipOffstage: false), findsNothing);
+    for (var i = 0; i < 120; i++) {
+      await t.pump(const Duration(milliseconds: 40));
+    }
+    await t.tap(find.bySemanticsLabel('Settings'));
+    await t.pump();
+    expect(find.text('Change PIN'), findsOneWidget);
+    expect(find.text('Glass level'), findsOneWidget);
+    await settle(t);
+    await env.done(t);
+  });
+
   testWidgets('contact tiles grow as they come up, and the last one ends full size', (t) async {
     phone(t);
     final env = await openApp(t, before: (e) {

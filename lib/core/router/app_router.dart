@@ -69,13 +69,14 @@ GoRouter buildRouter({required RouteGuardState Function() state, required Listen
           StatefulShellBranch(routes: <RouteBase>[
             GoRoute(path: '/home', builder: (context, st) => const HomeScreen()),
           ]),
-          StatefulShellBranch(routes: <RouteBase>[
+          // Contacts and Settings are built behind Home, bit by bit (GrowInParts).
+          StatefulShellBranch(preload: true, routes: <RouteBase>[
             GoRoute(path: '/contacts', builder: (context, st) => const ContactsScreen()),
           ]),
           StatefulShellBranch(routes: <RouteBase>[
             GoRoute(path: '/groups', builder: (context, st) => const GroupsScreen()),
           ]),
-          StatefulShellBranch(routes: <RouteBase>[
+          StatefulShellBranch(preload: true, routes: <RouteBase>[
             GoRoute(path: '/settings', builder: (context, st) => const SettingsScreen()),
           ]),
         ],

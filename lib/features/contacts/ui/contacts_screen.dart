@@ -9,6 +9,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/amount_text.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/entry_list.dart';
+import '../../../shared/widgets/grow_in_parts.dart';
 import '../../../shared/widgets/ld_card.dart';
 import '../../../shared/widgets/rise_in.dart';
 import '../../../shared/widgets/screen_scaffold.dart';
@@ -30,7 +31,7 @@ class ContactsScreen extends ConsumerStatefulWidget {
   ConsumerState<ContactsScreen> createState() => _ContactsScreenState();
 }
 
-class _ContactsScreenState extends ConsumerState<ContactsScreen> {
+class _ContactsScreenState extends ConsumerState<ContactsScreen> with GrowInParts<ContactsScreen> {
   // The list lines, kept until the contacts or the search change, so that
   // other rebuilds don't sort through every contact again.
   List<ContactRow>? _itemsFrom;
@@ -54,6 +55,27 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
     ];
   }
 
+  /// Pieces: title, search bar, Recent, then one list line at a time, enough
+  /// to fill a tall phone. After these, the whole list.
+  static const int _lineParts = 3;
+
+  @override
+  int get allParts => _lineParts + 18;
+
+  @override
+  Duration get growDelay => const Duration(milliseconds: 500);
+
+  /// Riverpod pauses [ref] in a tab that is not on screen, so behind Home the
+  /// contacts arrive through the container instead.
+  ProviderSubscription<bool>? _readySub;
+
+  @override
+  void onGrowStart() {
+    _readySub = ProviderScope.containerOf(context, listen: false).listen(contactsReadyProvider, (_, _) {
+      if (mounted && !shown) setState(() {});
+    });
+  }
+
   final _search = TextEditingController();
   final _scroll = ScrollController();
   String _q = '';
@@ -70,6 +92,7 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
     final top = _titleExtent.clamp(0.0, _scroll.position.maxScrollExtent);
     if (_scroll.offset > top) _scroll.jumpTo(top);
   }
+
   late final AppLifecycleListener _life;
 
   @override
@@ -81,6 +104,7 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
 
   @override
   void dispose() {
+    _readySub?.close();
     _life.dispose();
     _search.dispose();
     _scroll.dispose();
@@ -105,6 +129,7 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
   @override
   Widget build(BuildContext context) {
     final c = context.ld;
+    if (!started) return ColoredBox(color: c.bg);
     final access = ref.watch(contactsAccessProvider).value;
     final granted = access == ContactsAccess.granted;
     final cardHidden = ref.watch(contactsCardHiddenProvider);
@@ -116,6 +141,8 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
     final bottom = MediaQuery.paddingOf(context).bottom;
     _buildItems(all);
     final items = _items;
+    final lines = parts >= allParts ? items.length : (parts - _lineParts).clamp(0, items.length);
+    if (parts < _lineParts || lines < items.length) grow();
     final format = ref.watch(moneyFormatterProvider);
 
     return Scaffold(
@@ -145,76 +172,78 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
                 ),
               ),
             ),
-            SliverPersistentHeader(
-              pinned: true,
-              delegate: _SearchHeader(
-                color: c.bg,
-                child: _SearchField(
-                  controller: _search,
-                  hint: !ready ? 'Search' : (granted ? 'Search ${all.length} contacts' : 'Search friends'),
-                  onChanged: (v) => _setQuery(v.trim()),
-                  onClear: () {
-                    _search.clear();
-                    _setQuery('');
-                  },
+            if (parts >= 1)
+              SliverPersistentHeader(
+                pinned: true,
+                delegate: _SearchHeader(
+                  color: c.bg,
+                  child: _SearchField(
+                    controller: _search,
+                    hint: !ready ? 'Search' : (granted ? 'Search ${all.length} contacts' : 'Search friends'),
+                    onChanged: (v) => _setQuery(v.trim()),
+                    onClear: () {
+                      _search.clear();
+                      _setQuery('');
+                    },
+                  ),
                 ),
               ),
-            ),
-            SliverPadding(
-              padding: const EdgeInsets.symmetric(horizontal: Ld.space5),
-              sliver: SliverList.list(
-                children: <Widget>[
-                  if (!granted && !cardHidden && access != null && _q.isEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(top: Ld.space4),
-                      child: _AccessCard(
-                        blocked: access == ContactsAccess.blocked,
-                        onAllow: () => ref.read(contactsAccessProvider.notifier).allow(),
-                        onNotNow: () => ref.read(contactsCardHiddenProvider.notifier).hide(),
+            if (parts >= 2)
+              SliverPadding(
+                padding: const EdgeInsets.symmetric(horizontal: Ld.space5),
+                sliver: SliverList.list(
+                  children: <Widget>[
+                    if (!granted && !cardHidden && access != null && _q.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: Ld.space4),
+                        child: _AccessCard(
+                          blocked: access == ContactsAccess.blocked,
+                          onAllow: () => ref.read(contactsAccessProvider.notifier).allow(),
+                          onNotNow: () => ref.read(contactsCardHiddenProvider.notifier).hide(),
+                        ),
                       ),
-                    ),
-                  if (ready && all.isEmpty && (granted || cardHidden))
-                    EmptyState(
-                      icon: Icons.person_rounded,
-                      title: 'No friends yet',
-                      message: 'Add a friend by name, or save your first entry with someone new.',
-                      action: FilledButton.icon(
-                        onPressed: _addByName,
-                        icon: const Icon(Icons.person_add_alt_1_rounded, size: 20),
-                        label: const Text('Add a friend'),
-                        style: FilledButton.styleFrom(minimumSize: const Size(0, Ld.sizeControl)),
+                    if (ready && all.isEmpty && (granted || cardHidden))
+                      EmptyState(
+                        icon: Icons.person_rounded,
+                        title: 'No friends yet',
+                        message: 'Add a friend by name, or save your first entry with someone new.',
+                        action: FilledButton.icon(
+                          onPressed: _addByName,
+                          icon: const Icon(Icons.person_add_alt_1_rounded, size: 20),
+                          label: const Text('Add a friend'),
+                          style: FilledButton.styleFrom(minimumSize: const Size(0, Ld.sizeControl)),
+                        ),
                       ),
-                    ),
-                  if (recent.isNotEmpty) ...<Widget>[
-                    _Section(title: 'Recent', trailing: 'Last ${recent.length}'),
-                    SizedBox(
-                      height: 112,
-                      child: ListView.separated(
-                        scrollDirection: Axis.horizontal,
-                        itemCount: recent.length,
-                        separatorBuilder: (_, _) => const SizedBox(width: Ld.space2),
-                        itemBuilder: (context, i) =>
-                            _RecentTile(friend: recent[i], onTap: () => _openFriend(recent[i])),
+                    if (recent.isNotEmpty) ...<Widget>[
+                      _Section(title: 'Recent', trailing: 'Last ${recent.length}'),
+                      SizedBox(
+                        height: 112,
+                        child: ListView.separated(
+                          scrollDirection: Axis.horizontal,
+                          itemCount: recent.length,
+                          separatorBuilder: (_, _) => const SizedBox(width: Ld.space2),
+                          itemBuilder: (context, i) =>
+                              _RecentTile(friend: recent[i], onTap: () => _openFriend(recent[i])),
+                        ),
                       ),
-                    ),
+                    ],
+                    if (all.isNotEmpty) _Section(title: granted ? 'All contacts' : 'Friends', trailing: '$_shownRows'),
+                    if (all.isNotEmpty && _shownRows == 0)
+                      Padding(
+                        padding: const EdgeInsets.all(Ld.space6),
+                        child: Text(
+                          'No one matches "$_q".',
+                          textAlign: TextAlign.center,
+                          style: LdType.body.copyWith(color: c.textSecondary),
+                        ),
+                      ),
                   ],
-                  if (all.isNotEmpty) _Section(title: granted ? 'All contacts' : 'Friends', trailing: '$_shownRows'),
-                  if (all.isNotEmpty && _shownRows == 0)
-                    Padding(
-                      padding: const EdgeInsets.all(Ld.space6),
-                      child: Text(
-                        'No one matches "$_q".',
-                        textAlign: TextAlign.center,
-                        style: LdType.body.copyWith(color: c.textSecondary),
-                      ),
-                    ),
-                ],
+                ),
               ),
-            ),
             SliverPadding(
               padding: EdgeInsets.fromLTRB(Ld.space5, 0, Ld.space5, ScreenScaffold.navClearance + Ld.space14 + bottom),
               sliver: SliverList.builder(
-                itemCount: items.length,
+                itemCount: lines,
                 itemBuilder: (context, i) {
                   final it = items[i];
                   if (it.letter != null) {

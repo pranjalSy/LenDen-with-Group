@@ -8,6 +8,7 @@ import '../../../core/security/security_providers.dart';
 import '../../../core/settings/app_settings.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/entry_list.dart';
+import '../../../shared/widgets/grow_in_parts.dart';
 import '../../../shared/widgets/ld_card.dart';
 import '../../../shared/widgets/screen_scaffold.dart';
 import '../../../shared/widgets/text_dialog.dart';
@@ -23,8 +24,22 @@ const String kAppVersion = '1.0.0';
 
 /// Settings tab (screen 12): your name on top, then Security, Appearance,
 /// Money and Data, and Delete all data on its own in red.
-class SettingsScreen extends ConsumerWidget {
+class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
+
+  @override
+  ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends ConsumerState<SettingsScreen> with GrowInParts<SettingsScreen> {
+  int _pieces = 1;
+
+  @override
+  int get allParts => _pieces;
+
+  /// After Contacts, which more people open first.
+  @override
+  Duration get growDelay => const Duration(milliseconds: 2500);
 
   Future<void> _editName(BuildContext context, WidgetRef ref, String current) async {
     final typed = await showTextDialog(context, title: 'Your name', action: 'Save', initial: current, hint: 'Aarav');
@@ -87,8 +102,9 @@ class SettingsScreen extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final c = context.ld;
+    if (!started) return ColoredBox(color: c.bg);
     final s = ref.watch(appSettingsProvider);
     final n = ref.read(appSettingsProvider.notifier);
     final f = ref.watch(moneyFormatterProvider);
@@ -105,225 +121,226 @@ class SettingsScreen extends ConsumerWidget {
     String numberLabel(NumberStyle st) =>
         MoneyFormatter(style: st, currencyCode: s.currencyCode).number(const Money.units(100000));
 
-    return ScreenScaffold(
-      title: 'Settings',
-      children: <Widget>[
-        const SizedBox(height: Ld.space3),
-        LdCard(
-          padding: const EdgeInsets.all(Ld.space4),
-          child: Row(
-            children: <Widget>[
-              Avatar(name: s.userName.isEmpty ? '?' : s.userName, size: 48),
-              const SizedBox(width: Ld.space3),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(
-                      s.userName.isEmpty ? 'Your name' : s.userName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: LdType.headline.copyWith(color: c.text),
-                    ),
-                    Text('Shown on Home and in PDF reports', style: LdType.caption.copyWith(color: c.textSecondary)),
-                  ],
-                ),
+    final pieces = <Widget>[
+      const SizedBox(height: Ld.space3),
+      LdCard(
+        padding: const EdgeInsets.all(Ld.space4),
+        child: Row(
+          children: <Widget>[
+            Avatar(name: s.userName.isEmpty ? '?' : s.userName, size: 48),
+            const SizedBox(width: Ld.space3),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    s.userName.isEmpty ? 'Your name' : s.userName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: LdType.headline.copyWith(color: c.text),
+                  ),
+                  Text('Shown on Home and in PDF reports', style: LdType.caption.copyWith(color: c.textSecondary)),
+                ],
               ),
-              LdIconButton(
-                icon: Icons.edit_rounded,
-                label: 'Change your name',
-                onTap: () => _editName(context, ref, s.userName),
-              ),
-            ],
-          ),
+            ),
+            LdIconButton(
+              icon: Icons.edit_rounded,
+              label: 'Change your name',
+              onTap: () => _editName(context, ref, s.userName),
+            ),
+          ],
         ),
-        const _Section('Security'),
-        LdCard(
-          child: Column(
-            children: <Widget>[
-              _Row(icon: Icons.pin_rounded, label: 'Change PIN', onTap: () => context.push('/settings/pin')),
-              _divider(c),
-              _SwitchRow(
-                icon: Icons.fingerprint_rounded,
-                label: 'Unlock with fingerprint',
-                sub: hasFinger ? null : 'No fingerprint set up on this phone',
-                value: s.biometricEnabled,
-                onChanged: (v) => _fingerprint(context, ref, v),
-              ),
-              _divider(c),
-              _Row(
-                icon: Icons.help_outline_rounded,
-                label: 'Security question',
-                sub: s.securityQuestion.isEmpty ? null : s.securityQuestion,
-                onTap: () => context.push('/settings/question'),
-              ),
-            ],
-          ),
+      ),
+      const _Section('Security'),
+      LdCard(
+        child: Column(
+          children: <Widget>[
+            _Row(icon: Icons.pin_rounded, label: 'Change PIN', onTap: () => context.push('/settings/pin')),
+            _divider(c),
+            _SwitchRow(
+              icon: Icons.fingerprint_rounded,
+              label: 'Unlock with fingerprint',
+              sub: hasFinger ? null : 'No fingerprint set up on this phone',
+              value: s.biometricEnabled,
+              onChanged: (v) => _fingerprint(context, ref, v),
+            ),
+            _divider(c),
+            _Row(
+              icon: Icons.help_outline_rounded,
+              label: 'Security question',
+              sub: s.securityQuestion.isEmpty ? null : s.securityQuestion,
+              onTap: () => context.push('/settings/question'),
+            ),
+          ],
         ),
-        const _Section('Appearance'),
-        LdCard(
-          child: Column(
-            children: <Widget>[
-              _Row(
-                icon: Icons.contrast_rounded,
-                label: 'Theme',
-                value: themeNames[s.themeMode]!,
-                onTap: () async {
-                  final v = await _choose(context, 'Theme', <(ThemeMode, String)>[
-                    for (final e in themeNames.entries) (e.key, e.value),
-                  ], s.themeMode);
-                  if (v != null) await n.setThemeMode(v);
-                },
-              ),
-              _divider(c),
-              _Row(
-                icon: Icons.blur_on_rounded,
-                label: 'Glass level',
-                sub: alwaysSolid ? 'Always Solid on this phone' : null,
-                value: alwaysSolid ? 'Solid' : glassNames[s.glassLevel]!,
-                onTap: () async {
-                  if (alwaysSolid) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Solid keeps LenDen smooth and easy to read on this phone.')),
-                    );
-                    return;
-                  }
-                  final v = await _choose(context, 'Glass level', <(GlassLevel, String)>[
-                    for (final e in glassNames.entries) (e.key, e.value),
-                  ], s.glassLevel);
-                  if (v != null) await n.setGlassLevel(v);
-                },
-              ),
-            ],
-          ),
+      ),
+      const _Section('Appearance'),
+      LdCard(
+        child: Column(
+          children: <Widget>[
+            _Row(
+              icon: Icons.contrast_rounded,
+              label: 'Theme',
+              value: themeNames[s.themeMode]!,
+              onTap: () async {
+                final v = await _choose(context, 'Theme', <(ThemeMode, String)>[
+                  for (final e in themeNames.entries) (e.key, e.value),
+                ], s.themeMode);
+                if (v != null) await n.setThemeMode(v);
+              },
+            ),
+            _divider(c),
+            _Row(
+              icon: Icons.blur_on_rounded,
+              label: 'Glass level',
+              sub: alwaysSolid ? 'Always Solid on this phone' : null,
+              value: alwaysSolid ? 'Solid' : glassNames[s.glassLevel]!,
+              onTap: () async {
+                if (alwaysSolid) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Solid keeps LenDen smooth and easy to read on this phone.')),
+                  );
+                  return;
+                }
+                final v = await _choose(context, 'Glass level', <(GlassLevel, String)>[
+                  for (final e in glassNames.entries) (e.key, e.value),
+                ], s.glassLevel);
+                if (v != null) await n.setGlassLevel(v);
+              },
+            ),
+          ],
         ),
-        const _Section('Money'),
-        LdCard(
-          child: Column(
-            children: <Widget>[
-              _Row(
-                icon: Icons.currency_rupee_rounded,
-                label: 'Currency',
-                value: '${f.symbol} ${s.currencyCode}',
-                onTap: () async {
-                  final v = await _choose(context, 'Currency', <(String, String)>[
-                    for (final code in kCurrencies) (code, '${MoneyFormatter(currencyCode: code).symbol}  $code'),
-                  ], s.currencyCode);
-                  if (v != null) await n.setCurrency(v);
-                },
-              ),
-              _divider(c),
-              _Row(
-                icon: Icons.format_list_numbered_rounded,
-                label: 'Number format',
-                value: f.number(const Money.units(100000)),
-                onTap: () async {
-                  final v = await _choose(context, 'Number format', <(NumberStyle, String)>[
-                    (NumberStyle.indian, 'Indian  ${numberLabel(NumberStyle.indian)}'),
-                    (NumberStyle.international, 'International  ${numberLabel(NumberStyle.international)}'),
-                  ], s.numberStyle);
-                  if (v != null) await n.setNumberStyle(v);
-                },
-              ),
-              _divider(c),
-              _Row(
-                icon: Icons.calendar_month_rounded,
-                label: 'Week starts on',
-                value: s.weekStartsMonday ? 'Monday' : 'Sunday',
-                onTap: () async {
-                  final v = await _choose(context, 'Week starts on', const <(bool, String)>[
-                    (true, 'Monday'),
-                    (false, 'Sunday'),
-                  ], s.weekStartsMonday);
-                  if (v != null) await n.setWeekStartsMonday(v);
-                },
-              ),
-            ],
-          ),
+      ),
+      const _Section('Money'),
+      LdCard(
+        child: Column(
+          children: <Widget>[
+            _Row(
+              icon: Icons.currency_rupee_rounded,
+              label: 'Currency',
+              value: '${f.symbol} ${s.currencyCode}',
+              onTap: () async {
+                final v = await _choose(context, 'Currency', <(String, String)>[
+                  for (final code in kCurrencies) (code, '${MoneyFormatter(currencyCode: code).symbol}  $code'),
+                ], s.currencyCode);
+                if (v != null) await n.setCurrency(v);
+              },
+            ),
+            _divider(c),
+            _Row(
+              icon: Icons.format_list_numbered_rounded,
+              label: 'Number format',
+              value: f.number(const Money.units(100000)),
+              onTap: () async {
+                final v = await _choose(context, 'Number format', <(NumberStyle, String)>[
+                  (NumberStyle.indian, 'Indian  ${numberLabel(NumberStyle.indian)}'),
+                  (NumberStyle.international, 'International  ${numberLabel(NumberStyle.international)}'),
+                ], s.numberStyle);
+                if (v != null) await n.setNumberStyle(v);
+              },
+            ),
+            _divider(c),
+            _Row(
+              icon: Icons.calendar_month_rounded,
+              label: 'Week starts on',
+              value: s.weekStartsMonday ? 'Monday' : 'Sunday',
+              onTap: () async {
+                final v = await _choose(context, 'Week starts on', const <(bool, String)>[
+                  (true, 'Monday'),
+                  (false, 'Sunday'),
+                ], s.weekStartsMonday);
+                if (v != null) await n.setWeekStartsMonday(v);
+              },
+            ),
+          ],
         ),
-        const _Section('Data'),
-        LdCard(
-          child: Column(
-            children: <Widget>[
-              _Row(
-                icon: Icons.upload_file_rounded,
-                label: 'Export CSV',
-                value: 'Backup file',
-                onTap: () => exportBackup(context, ref),
-              ),
-              _divider(c),
-              _Row(
+      ),
+      const _Section('Data'),
+      LdCard(
+        child: Column(
+          children: <Widget>[
+            _Row(
+              icon: Icons.upload_file_rounded,
+              label: 'Export CSV',
+              value: 'Backup file',
+              onTap: () => exportBackup(context, ref),
+            ),
+            _divider(c),
+            _Row(
               icon: Icons.picture_as_pdf_rounded,
               label: 'Export PDF report',
               onTap: () => choosePdfExport(context, ref),
             ),
             _divider(c),
             _Row(icon: Icons.download_rounded, label: 'Import CSV', onTap: () => startImport(context, ref)),
-              _divider(c),
-              _Row(
-                icon: Icons.contacts_rounded,
-                label: 'Contacts access',
-                value: switch (access) {
-                  ContactsAccess.granted => 'Allowed',
-                  null => '',
-                  _ => 'Not allowed',
-                },
-                onTap: () async {
-                  if (access == ContactsAccess.granted || access == ContactsAccess.blocked) {
-                    await ref.read(phoneContactsSourceProvider).openSettings();
-                  } else {
-                    await ref.read(contactsAccessProvider.notifier).allow();
-                  }
-                },
-              ),
-              // Only where the law gives the user a choice about ads.
-              if (ref.watch(adChoicesNeededProvider).value ?? false) ...<Widget>[
-                _divider(c),
-                _Row(icon: Icons.ads_click_rounded, label: 'Ad choices', onTap: showAdChoices),
-              ],
-            ],
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(Ld.space1, Ld.space2, Ld.space1, 0),
-          child: Text(
-            'Exported files are not encrypted. Keep them safe.',
-            style: LdType.caption.copyWith(color: c.textSecondary),
-          ),
-        ),
-        const SizedBox(height: Ld.space6),
-        LdCard(
-          child: _Row(
-            icon: Icons.delete_forever_rounded,
-            label: 'Delete all data',
-            sub: 'Needs your PIN. This cannot be undone.',
-            danger: true,
-            onTap: () => context.push('/settings/delete'),
-          ),
-        ),
-        const SizedBox(height: Ld.space6),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: <Widget>[
-            Icon(Icons.lock_rounded, size: 16, color: c.textSecondary),
-            const SizedBox(width: Ld.space1),
-            Flexible(
-              child: Text(
-                'Your entries stay on this phone',
-                textAlign: TextAlign.center,
-                style: LdType.caption.copyWith(color: c.textSecondary),
-              ),
+            _divider(c),
+            _Row(
+              icon: Icons.contacts_rounded,
+              label: 'Contacts access',
+              value: switch (access) {
+                ContactsAccess.granted => 'Allowed',
+                null => '',
+                _ => 'Not allowed',
+              },
+              onTap: () async {
+                if (access == ContactsAccess.granted || access == ContactsAccess.blocked) {
+                  await ref.read(phoneContactsSourceProvider).openSettings();
+                } else {
+                  await ref.read(contactsAccessProvider.notifier).allow();
+                }
+              },
             ),
+            // Only where the law gives the user a choice about ads.
+            // Asked only in view: it starts the ads SDK.
+            if (shown && (ref.watch(adChoicesNeededProvider).value ?? false)) ...<Widget>[
+              _divider(c),
+              _Row(icon: Icons.ads_click_rounded, label: 'Ad choices', onTap: showAdChoices),
+            ],
           ],
         ),
-        const SizedBox(height: Ld.space1),
-        Text(
-          'LenDen $kAppVersion',
-          textAlign: TextAlign.center,
-          style: LdType.caption.copyWith(color: c.textTertiary),
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(Ld.space1, Ld.space2, Ld.space1, 0),
+        child: Text(
+          'Exported files are not encrypted. Keep them safe.',
+          style: LdType.caption.copyWith(color: c.textSecondary),
         ),
-      ],
-    );
+      ),
+      const SizedBox(height: Ld.space6),
+      LdCard(
+        child: _Row(
+          icon: Icons.delete_forever_rounded,
+          label: 'Delete all data',
+          sub: 'Needs your PIN. This cannot be undone.',
+          danger: true,
+          onTap: () => context.push('/settings/delete'),
+        ),
+      ),
+      const SizedBox(height: Ld.space6),
+      Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: <Widget>[
+          Icon(Icons.lock_rounded, size: 16, color: c.textSecondary),
+          const SizedBox(width: Ld.space1),
+          Flexible(
+            child: Text(
+              'Your entries stay on this phone',
+              textAlign: TextAlign.center,
+              style: LdType.caption.copyWith(color: c.textSecondary),
+            ),
+          ),
+        ],
+      ),
+      const SizedBox(height: Ld.space1),
+      Text(
+        'LenDen $kAppVersion',
+        textAlign: TextAlign.center,
+        style: LdType.caption.copyWith(color: c.textTertiary),
+      ),
+    ];
+    _pieces = pieces.length;
+    grow();
+    return ScreenScaffold(title: 'Settings', children: pieces.take(parts).toList());
   }
 
   static Widget _divider(LdColors c) => Divider(height: 1, indent: 64, color: c.hairline);
